@@ -1,0 +1,77 @@
+name: Build APK — ObraMaster PRO
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: 2. Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 3. Configurar Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 4. Instalar dependências NPM
+        run: npm install
+
+      - name: 5. Gerar build de produção offline (Vite -> dist/)
+        run: npm run build
+
+      - name: 6. Inicializar plataforma Android (Capacitor)
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: 7. Gerar ícone oficial do APK a partir de public/icon.svg
+        continue-on-error: true
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y librsvg2-bin
+          mkdir -p assets
+          rsvg-convert -w 1024 -h 1024 public/icon.svg -o assets/icon-only.png
+          cp assets/icon-only.png assets/icon-foreground.png
+          printf '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="#b45309"/></svg>' > /tmp/bg.svg
+          rsvg-convert -w 1024 -h 1024 /tmp/bg.svg -o assets/icon-background.png
+          cp assets/icon-only.png assets/splash.png
+          npx --yes @capacitor/assets generate --android --iconBackgroundColor '#b45309' --splashBackgroundColor '#f4f5f7'
+
+      - name: 8. Garantir permissão de Câmera no AndroidManifest (Diário de Fotos)
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.CAMERA" "$MANIFEST"; then
+            sed -i 's|<application|<uses-permission android:name="android.permission.CAMERA" />\n    <application|' "$MANIFEST"
+          fi
+
+      - name: 9. Compilar APK Android (Debug)
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug
+
+      - name: 10. Preparar arquivo final do APK
+        run: |
+          mkdir -p apk-output
+          cp android/app/build/outputs/apk/debug/app-debug.apk apk-output/ObraMaster-PRO-v1.0.0.apk
+
+      - name: 11. Publicar APK para download (Artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ObraMaster-PRO-APK
+          path: apk-output/ObraMaster-PRO-v1.0.0.apk
+          retention-days: 30
