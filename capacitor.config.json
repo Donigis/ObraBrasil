@@ -1,0 +1,10 @@
+{
+  "appId": "com.obramaster.pro",
+  "appName": "ObraMaster PRO",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#f4f5f7",
+    "allowMixedContent": false,
+    "captureInput": true
+  }
+}

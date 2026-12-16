@@ -1,0 +1,163 @@
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+body {
+  background: #ffffff !important;
+  color: #000000 !important;
+  font-size: 10.5pt;
+}
+
+.app-header,
+.app-nav,
+.no-print,
+.toast-container {
+  display: none !important;
+}
+
+/* Modo impressão de folha de módulo (ex: Viga ou Laje) */
+.app-main {
+  max-width: 100% !important;
+  padding: 0 !important;
+}
+
+.module-grid {
+  display: block !important;
+}
+
+.card {
+  border: 1px solid #999999 !important;
+  box-shadow: none !important;
+  break-inside: avoid;
+  margin-bottom: 12px;
+}
+
+.legal-banner {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #ffffff !important;
+  color: #111111 !important;
+  border-top: 1px solid #000000;
+  border-bottom: none;
+  font-size: 8.5pt;
+}
+
+/* Modo impressão de Relatório Completo / Folha de Obra (Módulo 6) */
+#report-print-root {
+  display: none;
+}
+
+body.printing-report #app-shell {
+  display: none !important;
+}
+
+body.printing-report #report-print-root {
+  display: block !important;
+}
+
+.rpt-doc {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  color: #111111;
+}
+
+.rpt-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 2px solid #111111;
+  padding-bottom: 8px;
+  margin-bottom: 14px;
+}
+
+.rpt-header h1 {
+  margin: 0 0 4px 0;
+  font-size: 14pt;
+}
+
+.rpt-header p {
+  margin: 0;
+  font-size: 9.5pt;
+}
+
+.rpt-date {
+  text-align: right;
+  font-size: 9pt;
+}
+
+.rpt-sec {
+  margin: 14px 0 6px 0;
+  font-size: 11.5pt;
+  border-bottom: 1px solid #cbd5e1;
+  padding-bottom: 3px;
+}
+
+.rpt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9.5pt;
+  margin-bottom: 10px;
+}
+
+.rpt-table th, .rpt-table td {
+  border: 1px solid #cbd5e1;
+  padding: 5px 7px;
+  text-align: left;
+}
+
+.rpt-table th {
+  background: #f1f5f9;
+}
+
+.rpt-total-row td {
+  background: #e2e8f0;
+  font-weight: 800;
+}
+
+.rpt-entry {
+  border: 1px solid #cbd5e1;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  font-size: 9pt;
+  break-inside: avoid;
+}
+
+.rpt-entry-items {
+  margin-top: 3px;
+  color: #334155;
+}
+
+.rpt-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.rpt-photo-card {
+  margin: 0;
+  border: 1px solid #cbd5e1;
+  padding: 6px;
+  break-inside: avoid;
+}
+
+.rpt-photo-card img {
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+  display: block;
+}
+
+.rpt-photo-card figcaption {
+  margin-top: 4px;
+  font-size: 8.5pt;
+}
+
+.rpt-legal {
+  margin-top: 18px;
+  padding-top: 8px;
+  border-top: 1.5px solid #111111;
+  font-size: 8pt;
+  color: #333333;
+}

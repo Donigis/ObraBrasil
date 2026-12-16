@@ -1,0 +1,168 @@
+/* Simulador Visual (viga e laje) e calculadora "Quanto Vou Gastar" */
+:root {
+  --sim-ok: #16a34a;
+  --sim-limite: #eab308;
+  --sim-risco: #ea580c;
+  --sim-colapso: #b91c1c;
+  --sim-aco: #1e293b;
+  --sim-estribo: #334155;
+}
+
+.sim-troca {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+
+/* Selo: cor + símbolo + palavra, para não depender só da cor */
+.sim-selo {
+  --cor: var(--sim-ok);
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  min-height: 104px;
+  padding: 12px 14px;
+  border: 3px solid var(--cor);
+  border-radius: var(--radius-sm);
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  transition: background-color 0.25s, border-color 0.25s;
+}
+.sim-selo[data-estado="limite"] { --cor: var(--sim-limite); background: var(--warn-bg); color: var(--warn-text); }
+.sim-selo[data-estado="risco"] { --cor: var(--sim-risco); background: var(--err-bg); color: var(--err-text); }
+.sim-selo[data-estado="colapso"] { --cor: var(--sim-colapso); background: var(--sim-colapso); color: #ffffff; }
+.sim-selo-icone {
+  flex: 0 0 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--cor);
+  color: #ffffff;
+  font-size: 1.6rem;
+  font-weight: 900;
+}
+.sim-selo[data-estado="limite"] .sim-selo-icone { color: #422006; }
+.sim-selo[data-estado="colapso"] .sim-selo-icone { background: #ffffff; color: var(--sim-colapso); }
+.sim-selo strong { font-size: 1.3rem; font-weight: 900; line-height: 1.2; }
+.sim-selo p { margin: 3px 0 0; font-size: 0.95rem; font-weight: 600; }
+
+.sim-palco {
+  background: var(--svg-bg);
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.sim-svg { display: block; width: 100%; height: auto; }
+.sim-setas { animation: sim-empurra 1.1s ease-in-out infinite; }
+@keyframes sim-empurra {
+  0%, 100% { transform: translateY(-3px); }
+  50% { transform: translateY(2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sim-setas, .mat-cai, .mat-surge { animation: none !important; }
+}
+
+/* Medidor de limites */
+.sim-medidor-titulo { font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 12px; }
+.sim-medidor-trilho { position: relative; display: flex; height: 22px; border-radius: 6px; }
+.sim-medidor-trilho i { display: block; height: 100%; }
+.sim-medidor-trilho i:first-child { border-radius: 6px 0 0 6px; }
+.sim-medidor-trilho i:nth-child(4) { border-radius: 0 6px 6px 0; }
+.sim-medidor [data-z="ok"] { --z: var(--sim-ok); }
+.sim-medidor [data-z="limite"] { --z: var(--sim-limite); }
+.sim-medidor [data-z="risco"] { --z: var(--sim-risco); }
+.sim-medidor [data-z="colapso"] { --z: var(--sim-colapso); }
+.sim-medidor-trilho i { background: var(--z); }
+.sim-agulha {
+  position: absolute;
+  top: -8px;
+  width: 6px;
+  height: 38px;
+  margin-left: -3px;
+  background: var(--text-primary);
+  border: 1px solid var(--bg-surface);
+  border-radius: 3px;
+}
+.sim-medidor-legenda {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.sim-medidor-legenda li { border-left: 6px solid var(--z); padding-left: 8px; }
+.sim-medidor-legenda span { display: block; font-size: 0.78rem; font-weight: 600; color: var(--text-muted); }
+.sim-medidor-legenda strong { font-size: 1.05rem; font-weight: 900; }
+
+/* Controles de arrastar */
+.sim-campo label { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.sim-campo output { font-size: 1rem; font-weight: 900; color: var(--text-primary); white-space: nowrap; }
+.sim-range { width: 100%; height: 36px; margin: 0; accent-color: var(--brand-primary); cursor: pointer; touch-action: pan-y; }
+.sim-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sim-acoes { gap: 8px; }
+
+.sim-resumo { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 14px; align-items: center; }
+.sim-fatia svg { display: block; width: 100%; height: auto; }
+@media (max-width: 560px) {
+  .sim-resumo { grid-template-columns: 1fr; }
+  .sim-fatia { max-width: 150px; margin: 0 auto; }
+}
+
+.sim-trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.sim-trio figure { margin: 0; border: 3px solid var(--border-color); border-radius: var(--radius-sm); overflow: hidden; background: var(--svg-bg); }
+.sim-trio figure[data-estado="ok"] { border-color: var(--sim-ok); }
+.sim-trio figure[data-estado="limite"] { border-color: var(--sim-limite); }
+.sim-trio figure[data-estado="risco"] { border-color: var(--sim-risco); }
+.sim-trio figure[data-estado="colapso"] { border-color: var(--sim-colapso); }
+.sim-trio figcaption { padding: 8px 10px; background: var(--bg-elevated); font-size: 0.85rem; }
+.sim-trio figcaption strong { display: block; font-size: 1rem; }
+
+.sim-barra-ferro { position: relative; min-width: 110px; height: 24px; background: var(--bg-elevated); border-radius: 4px; }
+.sim-barra-ferro i { position: absolute; inset: 0 auto 0 0; background: var(--brand-primary); opacity: 0.35; border-radius: 4px; }
+.sim-barra-ferro span { position: relative; padding-left: 8px; line-height: 24px; font-weight: 800; }
+
+/* Quanto Vou Gastar */
+.mat-total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-primary);
+  color: #ffffff;
+}
+[data-theme="dark"] .mat-total { color: #1c1917; }
+.mat-total strong { font-size: 1.7rem; font-weight: 900; }
+.mat-receita { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.mat-receita .kpi-box strong.qtd { display: block; font-size: 1.22rem; font-weight: 900; }
+.mat-receita ul { margin: 6px 0 0; padding-left: 18px; font-size: 0.92rem; }
+.mat-desenho svg { display: block; width: 100%; height: auto; max-height: 300px; }
+.mat-grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); }
+.mat-cai { animation: mat-cai 0.45s cubic-bezier(0.3, 1.3, 0.6, 1) both; }
+@keyframes mat-cai { from { transform: translateY(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.mat-surge { transform-box: fill-box; transform-origin: 50% 100%; animation: mat-surge 0.7s ease-out both; }
+@keyframes mat-surge { from { transform: scaleY(0); } to { transform: none; } }
+.mat-etapas { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.tech-table tfoot td { font-weight: 900; background: var(--bg-elevated); }
+
+@media print {
+  .sim-palco, .sim-testar, .sim-troca { display: none !important; }
+}
+
+[data-theme="dark"] {
+  --sim-aco: #0f172a;
+  --sim-estribo: #1e293b;
+}
+
+/* As 8 abas cabem inteiras na tela do computador */
+@media (min-width: 900px) {
+  .app-nav { flex-wrap: wrap; }
+}
+@media (min-width: 900px) and (max-width: 1360px) {
+  .nav-tab { padding: 8px 9px; font-size: 0.84rem; }
+}
