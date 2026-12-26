@@ -7,9 +7,21 @@ on:
       - master
   workflow_dispatch:
 
+# Guarda a assinatura no repositório e publica o APK em Releases
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: 1. Baixar código do repositório
@@ -27,7 +39,7 @@ jobs:
           java-version: '17'
 
       - name: 4. Instalar dependências NPM
-        run: npm install
+        run: npm install --no-audit --no-fund
 
       - name: 5. Gerar build de produção offline (Vite -> dist/)
         run: npm run build
@@ -55,23 +67,81 @@ jobs:
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if ! grep -q "android.permission.CAMERA" "$MANIFEST"; then
-            sed -i 's|<application|<uses-permission android:name="android.permission.CAMERA" />\n    <application|' "$MANIFEST"
+            sed -i 's|<application|<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application|' "$MANIFEST"
           fi
 
-      - name: 9. Compilar APK Android (Debug)
+      - name: 9. Incluir impressão, backup e botão Voltar nativos
+        run: |
+          DESTINO="android/app/src/main/java/com/obramaster/pro"
+          test -f "$DESTINO/MainActivity.java"
+          cp android-nativo/*.java "$DESTINO/"
+
+      # O Android só atualiza um aplicativo por cima do outro se a assinatura for a mesma.
+      # A primeira execução cria a assinatura e guarda no repositório; as outras reaproveitam.
+      - name: 10. Preparar a assinatura fixa
+        run: |
+          CHAVE="android-nativo/assinatura.keystore"
+          if [ ! -f "$CHAVE" ]; then
+            keytool -genkeypair -keystore "$CHAVE" -storepass android -keypass android -alias obramaster \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ObraMaster PRO"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -f "$CHAVE"
+            git commit -m "Assinatura fixa do APK"
+            git push
+          fi
+
+      - name: 11. Definir versão e assinatura do APK
+        id: versao
+        run: |
+          VERSAO=$(node -p "require('./package.json').version")
+          echo "nome=$VERSAO" >> "$GITHUB_OUTPUT"
+          cat >> android/app/build.gradle <<EOF
+
+          android {
+              defaultConfig {
+                  versionCode ${{ github.run_number }}
+                  versionName "$VERSAO"
+              }
+              signingConfigs {
+                  debug {
+                      storeFile file("\${rootDir}/../android-nativo/assinatura.keystore")
+                      storePassword "android"
+                      keyAlias "obramaster"
+                      keyPassword "android"
+                  }
+              }
+          }
+          EOF
+
+      - name: 12. Compilar APK Android
         run: |
           chmod +x android/gradlew
           cd android
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
-      - name: 10. Preparar arquivo final do APK
+      - name: 13. Conferir e nomear o APK
         run: |
           mkdir -p apk-output
-          cp android/app/build/outputs/apk/debug/app-debug.apk apk-output/ObraMaster-PRO-v1.0.0.apk
+          APK="apk-output/ObraMaster-PRO-${{ steps.versao.outputs.nome }}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
+          FERRAMENTAS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$FERRAMENTAS/aapt" dump badging "$APK" | grep -E "^package|application-label:"
+          "$FERRAMENTAS/apksigner" verify --print-certs "$APK"
 
-      - name: 11. Publicar APK para download (Artifact)
+      - name: 14. Publicar APK para download (Artifact)
         uses: actions/upload-artifact@v4
         with:
           name: ObraMaster-PRO-APK
-          path: apk-output/ObraMaster-PRO-v1.0.0.apk
+          path: apk-output/*.apk
           retention-days: 30
+
+      - name: 15. Publicar em Releases (baixar direto pelo celular)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSAO="${{ steps.versao.outputs.nome }}"
+          gh release create "v$VERSAO-${{ github.run_number }}" apk-output/*.apk \
+            --title "ObraMaster PRO $VERSAO (${{ github.run_number }})" \
+            --notes "APK para Android. Baixe o arquivo .apk pelo celular e abra para instalar." \
+            --target "$GITHUB_SHA" --latest
