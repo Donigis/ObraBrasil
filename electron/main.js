@@ -111,9 +111,9 @@ function buildMenu() {
             dialog.showMessageBox(mainWindow, {
               type: 'info',
               title: 'Sobre o ObraMaster PRO',
-              message: 'ObraMaster PRO (Motor FlexViga) v1.0.0',
+              message: 'ObraMaster PRO (Motor FlexViga) v' + app.getVersion(),
               detail:
-                'Aplicativo 100% offline para pré-dimensionamento estrutural (NBR 6118 / NBR 6120), concretos e orçamento de obras.\n\nAviso Legal: Não substitui projeto estrutural nem ART/RRT de engenheiro civil habilitado.'
+                'Aplicativo 100% offline para pré-dimensionamento estrutural (NBR 6118 / NBR 6120), concretos e orçamento de obras.\n\nAviso Legal: Não substitui projeto estrutural nem a ART/RRT de engenheiro civil ou arquiteto habilitado.'
             });
           }
         }
