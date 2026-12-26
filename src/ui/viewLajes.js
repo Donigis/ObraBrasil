@@ -1,7 +1,10 @@
+import { imprimir } from '../core/aparelho.js';
 import { calcularLaje, PERFIS_TRELICADA, MALHAS_POP } from '../engines/lajes.js';
 import { renderCorteLajeSvg, renderEscoramentoSvg } from '../svg/lajeEscoramentoSvg.js';
 import { describeFck, fmtNum, labelFor } from '../core/translator.js';
 import { addBudgetEntry } from '../core/budgetBus.js';
+import { lerNumero } from '../core/campos.js';
+import { escXml } from '../svg/svgHelper.js';
 import { montarLajeCalculada } from './simLajePainel.js';
 
 let lajeForm = {
@@ -33,7 +36,7 @@ export function mountViewLajes(container, appState, notify) {
 
         <div class="field">
           <label for="l-nome">Identificação da Laje</label>
-          <input id="l-nome" class="input" type="text" value="${lajeForm.nome}" />
+          <input id="l-nome" class="input" type="text" value="${escXml(lajeForm.nome)}" />
         </div>
 
         <div class="row-2">
@@ -131,7 +134,7 @@ export function mountViewLajes(container, appState, notify) {
         <div class="card stack no-print" id="l-animacao"></div>
 
         <div class="card stack">
-          <h2 class="card-title">${lajeForm.nome} — Quantitativo da Laje</h2>
+          <h2 class="card-title">${escXml(lajeForm.nome)} — Quantitativo da Laje</h2>
           <div class="kpi-grid">
             <div class="kpi-box">
               <div class="kpi-label">Área Total</div>
@@ -234,7 +237,7 @@ function bindLajeEvents(container, appState, res, notify) {
     const el = container.querySelector(id);
     if (!el) return;
     el.addEventListener('change', () => {
-      lajeForm[key] = isNum ? Number(el.value) : el.value;
+      lajeForm[key] = isNum ? lerNumero(el, lajeForm[key]) : el.value;
       if (key === 'modeloH') {
         lajeForm.capaCm = PERFIS_TRELICADA[lajeForm.modeloH].capaMinCm;
       }
@@ -259,7 +262,7 @@ function bindLajeEvents(container, appState, res, notify) {
     rerender();
   });
 
-  container.querySelector('#btn-laje-print')?.addEventListener('click', () => window.print());
+  container.querySelector('#btn-laje-print')?.addEventListener('click', () => imprimir());
 
   container.querySelector('#btn-laje-save')?.addEventListener('click', async () => {
     const r = res.resumo;

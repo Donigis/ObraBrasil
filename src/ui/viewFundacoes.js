@@ -13,6 +13,10 @@ import {
 } from '../svg/fundacaoPilarSvg.js';
 import { fmtNum, labelFor } from '../core/translator.js';
 import { addBudgetEntry } from '../core/budgetBus.js';
+import { lerNumero } from '../core/campos.js';
+import { escXml } from '../svg/svgHelper.js';
+import { montarColunaCalculada } from './simColunaPainel.js';
+import { montarSapataCalculada } from './simSapataPainel.js';
 
 let subTab = 'sapata'; // 'sapata' | 'broca' | 'baldrame' | 'pilar'
 
@@ -20,6 +24,14 @@ let sapForm = { nome: 'S1 — Sapatas Principais', Nk: 260, soloId: 'medio', sig
 let brocaForm = { nome: 'B1 — Blocos sobre Brocas', numBrocas: 2, diamBrocaCm: 25, profBrocaM: 4.5, fck: 25, qtdBlocos: 6 };
 let baldForm = { nome: 'VB — Viga Baldrame Geral', compM: 38, bw: 15, h: 30, fck: 25 };
 let pilarForm = { nome: 'P1 — Pilares Térreo', b: 15, h: 30, L: 3.0, Nk: 260, fck: 25, qtd: 8 };
+
+/** Recebe a carga calculada em Ferramentas e deixa a tela certa aberta. */
+export function usarCargaNaFundacao(qual, NkKn) {
+  const Nk = Math.ceil(NkKn / 10) * 10;
+  subTab = qual;
+  if (qual === 'pilar') pilarForm.Nk = Nk;
+  else sapForm.Nk = Nk;
+}
 
 export function mountViewFundacoes(container, appState, notify) {
   const mode = appState.mode;
@@ -64,7 +76,7 @@ function renderSapataPanel(body, appState, notify, mode) {
         <h2 class="card-title">Sapata Isolada (Fundação Rasa)</h2>
         <div class="field">
           <label for="s-nome">Identificação</label>
-          <input id="s-nome" class="input" type="text" value="${sapForm.nome}" />
+          <input id="s-nome" class="input" type="text" value="${escXml(sapForm.nome)}" />
         </div>
         <div class="row-2">
           <div class="field">
@@ -108,7 +120,7 @@ function renderSapataPanel(body, appState, notify, mode) {
         ${res.alertas.map(a => `<div class="alert alert-${a.nivel}">${mode === 'pedreiro' ? a.pedreiro : a.tecnico}</div>`).join('')}
 
         <div class="card stack">
-          <h2 class="card-title">Resultado — ${sapForm.qtd}x ${sapForm.nome}</h2>
+          <h2 class="card-title">Resultado — ${sapForm.qtd}x ${escXml(sapForm.nome)}</h2>
           <div class="kpi-grid">
             <div class="kpi-box">
               <div class="kpi-label">Dimensões da Base</div>
@@ -117,8 +129,8 @@ function renderSapataPanel(body, appState, notify, mode) {
             </div>
             <div class="kpi-box">
               <div class="kpi-label">Malha Inferior (Grade)</div>
-              <div class="kpi-value">Ø${res.armadura.malhaX.bitola.mm} c/ ${res.armadura.malhaX.espCm} cm</div>
-              <div class="kpi-sub">X: ${res.armadura.malhaX.qtdBarras} barras | Y: ${res.armadura.malhaY.qtdBarras} barras</div>
+              <div class="kpi-value">${res.armadura.malhaX.qtdBarras} Ø${res.armadura.malhaX.bitola.mm} + ${res.armadura.malhaY.qtdBarras} Ø${res.armadura.malhaY.bitola.mm}</div>
+              <div class="kpi-sub">No lado de ${g.A} cm: a cada ${res.armadura.malhaX.espCm} cm | no de ${g.B} cm: a cada ${res.armadura.malhaY.espCm} cm</div>
             </div>
             <div class="kpi-box">
               <div class="kpi-label">Concreto Total (${sapForm.qtd} un)</div>
@@ -136,17 +148,19 @@ function renderSapataPanel(body, appState, notify, mode) {
         <div class="card">
           <div class="svg-stage">${renderSapataSvg(res, mode)}</div>
         </div>
+        <div class="card stack no-print" id="s-animacao"></div>
       </section>
     </div>
   `;
 
+  montarSapataCalculada(body.querySelector('#s-animacao'), res);
   const rerender = () => renderSapataPanel(body, appState, notify, mode);
   body.querySelector('#s-nome').addEventListener('change', e => { sapForm.nome = e.target.value; rerender(); });
-  body.querySelector('#s-nk').addEventListener('change', e => { sapForm.Nk = Number(e.target.value); rerender(); });
-  body.querySelector('#s-qtd').addEventListener('change', e => { sapForm.qtd = Number(e.target.value); rerender(); });
-  body.querySelector('#s-ap').addEventListener('change', e => { sapForm.ap = Number(e.target.value); rerender(); });
-  body.querySelector('#s-bp').addEventListener('change', e => { sapForm.bp = Number(e.target.value); rerender(); });
-  body.querySelector('#s-fck').addEventListener('change', e => { sapForm.fck = Number(e.target.value); rerender(); });
+  body.querySelector('#s-nk').addEventListener('change', e => { sapForm.Nk = lerNumero(e.target, sapForm.Nk); rerender(); });
+  body.querySelector('#s-qtd').addEventListener('change', e => { sapForm.qtd = lerNumero(e.target, sapForm.qtd); rerender(); });
+  body.querySelector('#s-ap').addEventListener('change', e => { sapForm.ap = lerNumero(e.target, sapForm.ap); rerender(); });
+  body.querySelector('#s-bp').addEventListener('change', e => { sapForm.bp = lerNumero(e.target, sapForm.bp); rerender(); });
+  body.querySelector('#s-fck').addEventListener('change', e => { sapForm.fck = lerNumero(e.target, sapForm.fck); rerender(); });
   body.querySelector('#s-solo').addEventListener('change', e => {
     sapForm.soloId = e.target.value;
     const solo = SOLOS_PRESET.find(s => s.id === sapForm.soloId);
@@ -155,7 +169,12 @@ function renderSapataPanel(body, appState, notify, mode) {
   });
 
   body.querySelector('#btn-save-sap').addEventListener('click', async () => {
-    const codMalha = `aco_${String(res.armadura.malhaX.bitola.mm.toFixed(1)).replace('.', '_')}`;
+    // Os dois sentidos da grade podem sair com bitolas diferentes
+    const { malhaX, malhaY } = res.armadura;
+    const barraMalha = (mm, qtd) => ({ codigo: `aco_${mm.toFixed(1).replace('.', '_')}`, nome: `Barra ${mm}mm Malha Sapata (12m)`, qtd, un: 'barra' });
+    const malha = malhaX.bitola.mm === malhaY.bitola.mm
+      ? [barraMalha(malhaX.bitola.mm, q.barrasX12m + q.barrasY12m)]
+      : [barraMalha(malhaX.bitola.mm, q.barrasX12m), barraMalha(malhaY.bitola.mm, q.barrasY12m)];
     await addBudgetEntry({
       etapa: 'Infraestrutura — Fundações',
       modulo: 'fundacoes',
@@ -164,7 +183,7 @@ function renderSapataPanel(body, appState, notify, mode) {
         { codigo: 'cimento_saco', nome: 'Cimento CP-II 50kg', qtd: q.sacosCimento, un: 'sc' },
         { codigo: 'areia_m3', nome: 'Areia Média Lavada', qtd: q.areiaM3, un: 'm³' },
         { codigo: 'brita_m3', nome: 'Brita 1', qtd: q.britaM3, un: 'm³' },
-        { codigo: codMalha, nome: `Barra ${res.armadura.malhaX.bitola.mm}mm Malha Sapata (12m)`, qtd: q.barrasX12m + q.barrasY12m, un: 'barra' },
+        ...malha,
         { codigo: 'aco_10_0', nome: 'Barra 10.0mm Arranque Pilar (12m)', qtd: q.barrasArranque12m, un: 'barra' }
       ]
     });
@@ -182,7 +201,7 @@ function renderBrocaPanel(body, appState, notify, mode) {
         <h2 class="card-title">Bloco de Coroamento sobre Brocas / Estacas</h2>
         <div class="field">
           <label for="br-nome">Identificação</label>
-          <input id="br-nome" class="input" type="text" value="${brocaForm.nome}" />
+          <input id="br-nome" class="input" type="text" value="${escXml(brocaForm.nome)}" />
         </div>
         <div class="row-2">
           <div class="field">
@@ -251,11 +270,11 @@ function renderBrocaPanel(body, appState, notify, mode) {
 
   const rerender = () => renderBrocaPanel(body, appState, notify, mode);
   body.querySelector('#br-nome').addEventListener('change', e => { brocaForm.nome = e.target.value; rerender(); });
-  body.querySelector('#br-n').addEventListener('change', e => { brocaForm.numBrocas = Number(e.target.value); rerender(); });
-  body.querySelector('#br-qtd').addEventListener('change', e => { brocaForm.qtdBlocos = Number(e.target.value); rerender(); });
-  body.querySelector('#br-diam').addEventListener('change', e => { brocaForm.diamBrocaCm = Number(e.target.value); rerender(); });
-  body.querySelector('#br-prof').addEventListener('change', e => { brocaForm.profBrocaM = Number(e.target.value); rerender(); });
-  body.querySelector('#br-fck').addEventListener('change', e => { brocaForm.fck = Number(e.target.value); rerender(); });
+  body.querySelector('#br-n').addEventListener('change', e => { brocaForm.numBrocas = lerNumero(e.target, brocaForm.numBrocas); rerender(); });
+  body.querySelector('#br-qtd').addEventListener('change', e => { brocaForm.qtdBlocos = lerNumero(e.target, brocaForm.qtdBlocos); rerender(); });
+  body.querySelector('#br-diam').addEventListener('change', e => { brocaForm.diamBrocaCm = lerNumero(e.target, brocaForm.diamBrocaCm); rerender(); });
+  body.querySelector('#br-prof').addEventListener('change', e => { brocaForm.profBrocaM = lerNumero(e.target, brocaForm.profBrocaM); rerender(); });
+  body.querySelector('#br-fck').addEventListener('change', e => { brocaForm.fck = lerNumero(e.target, brocaForm.fck); rerender(); });
 
   body.querySelector('#btn-save-broca').addEventListener('click', async () => {
     await addBudgetEntry({
@@ -284,7 +303,7 @@ function renderBaldramePanel(body, appState, notify, mode) {
         <h2 class="card-title">Viga Baldrame & Impermeabilização</h2>
         <div class="field">
           <label for="vb-nome">Identificação</label>
-          <input id="vb-nome" class="input" type="text" value="${baldForm.nome}" />
+          <input id="vb-nome" class="input" type="text" value="${escXml(baldForm.nome)}" />
         </div>
         <div class="field">
           <label for="vb-comp">Comprimento Total de Paredes / Baldrame (m)</label>
@@ -339,10 +358,10 @@ function renderBaldramePanel(body, appState, notify, mode) {
 
   const rerender = () => renderBaldramePanel(body, appState, notify, mode);
   body.querySelector('#vb-nome').addEventListener('change', e => { baldForm.nome = e.target.value; rerender(); });
-  body.querySelector('#vb-comp').addEventListener('change', e => { baldForm.compM = Number(e.target.value); rerender(); });
-  body.querySelector('#vb-bw').addEventListener('change', e => { baldForm.bw = Number(e.target.value); rerender(); });
-  body.querySelector('#vb-h').addEventListener('change', e => { baldForm.h = Number(e.target.value); rerender(); });
-  body.querySelector('#vb-fck').addEventListener('change', e => { baldForm.fck = Number(e.target.value); rerender(); });
+  body.querySelector('#vb-comp').addEventListener('change', e => { baldForm.compM = lerNumero(e.target, baldForm.compM); rerender(); });
+  body.querySelector('#vb-bw').addEventListener('change', e => { baldForm.bw = lerNumero(e.target, baldForm.bw); rerender(); });
+  body.querySelector('#vb-h').addEventListener('change', e => { baldForm.h = lerNumero(e.target, baldForm.h); rerender(); });
+  body.querySelector('#vb-fck').addEventListener('change', e => { baldForm.fck = lerNumero(e.target, baldForm.fck); rerender(); });
 
   body.querySelector('#btn-save-vb').addEventListener('click', async () => {
     await addBudgetEntry({
@@ -374,7 +393,7 @@ function renderPilarPanel(body, appState, notify, mode) {
         <h2 class="card-title">Pilares de Concreto Armado (NBR 6118)</h2>
         <div class="field">
           <label for="p-nome">Identificação</label>
-          <input id="p-nome" class="input" type="text" value="${pilarForm.nome}" />
+          <input id="p-nome" class="input" type="text" value="${escXml(pilarForm.nome)}" />
         </div>
         <div class="row-3">
           <div class="field">
@@ -415,7 +434,7 @@ function renderPilarPanel(body, appState, notify, mode) {
         ${res.alertas.map(a => `<div class="alert alert-${a.nivel}">${mode === 'pedreiro' ? a.pedreiro : a.tecnico}</div>`).join('')}
 
         <div class="card stack">
-          <h2 class="card-title">Detalhamento — ${pilarForm.qtd}x ${pilarForm.nome}</h2>
+          <h2 class="card-title">Detalhamento — ${pilarForm.qtd}x ${escXml(pilarForm.nome)}</h2>
           <div class="kpi-grid">
             <div class="kpi-box">
               <div class="kpi-label">Ferros em Pé (Longitudinal)</div>
@@ -441,18 +460,20 @@ function renderPilarPanel(body, appState, notify, mode) {
         </div>
 
         <div class="card"><div class="svg-stage">${renderPilarSvg(res, mode)}</div></div>
+        <div class="card stack no-print" id="p-animacao"></div>
       </section>
     </div>
   `;
 
+  montarColunaCalculada(body.querySelector('#p-animacao'), res);
   const rerender = () => renderPilarPanel(body, appState, notify, mode);
   body.querySelector('#p-nome').addEventListener('change', e => { pilarForm.nome = e.target.value; rerender(); });
-  body.querySelector('#p-b').addEventListener('change', e => { pilarForm.b = Number(e.target.value); rerender(); });
-  body.querySelector('#p-h').addEventListener('change', e => { pilarForm.h = Number(e.target.value); rerender(); });
-  body.querySelector('#p-L').addEventListener('change', e => { pilarForm.L = Number(e.target.value); rerender(); });
-  body.querySelector('#p-nk').addEventListener('change', e => { pilarForm.Nk = Number(e.target.value); rerender(); });
-  body.querySelector('#p-fck').addEventListener('change', e => { pilarForm.fck = Number(e.target.value); rerender(); });
-  body.querySelector('#p-qtd').addEventListener('change', e => { pilarForm.qtd = Number(e.target.value); rerender(); });
+  body.querySelector('#p-b').addEventListener('change', e => { pilarForm.b = lerNumero(e.target, pilarForm.b); rerender(); });
+  body.querySelector('#p-h').addEventListener('change', e => { pilarForm.h = lerNumero(e.target, pilarForm.h); rerender(); });
+  body.querySelector('#p-L').addEventListener('change', e => { pilarForm.L = lerNumero(e.target, pilarForm.L); rerender(); });
+  body.querySelector('#p-nk').addEventListener('change', e => { pilarForm.Nk = lerNumero(e.target, pilarForm.Nk); rerender(); });
+  body.querySelector('#p-fck').addEventListener('change', e => { pilarForm.fck = lerNumero(e.target, pilarForm.fck); rerender(); });
+  body.querySelector('#p-qtd').addEventListener('change', e => { pilarForm.qtd = lerNumero(e.target, pilarForm.qtd); rerender(); });
 
   body.querySelector('#btn-save-pilar').addEventListener('click', async () => {
     const codLong = `aco_${String(v.escolha.bitola.mm.toFixed(1)).replace('.', '_')}`;

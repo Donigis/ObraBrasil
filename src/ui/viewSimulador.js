@@ -1,15 +1,30 @@
 import { montarSimViga } from './simVigaPainel.js';
 import { montarSimLaje } from './simLajePainel.js';
+import { montarSimTravamento } from './simTravamentoPainel.js';
+import { montarSimColuna } from './simColunaPainel.js';
+import { montarSimTelhado } from './simTelhadoPainel.js';
+import { montarSimSapata } from './simSapataPainel.js';
+import { montarSimMuro } from './simMuroPainel.js';
 
-let qual = 'viga'; // 'viga' | 'laje'
+const ASSUNTOS = [
+  ['viga', 'Viga', montarSimViga],
+  ['coluna', 'Coluna', montarSimColuna],
+  ['laje', 'Laje e escoras', montarSimLaje],
+  ['travamento', 'Ferro cruzando os trilhos', montarSimTravamento],
+  ['telhado', 'Telhado', montarSimTelhado],
+  ['sapata', 'Sapata', montarSimSapata],
+  ['muro', 'Muro de arrimo', montarSimMuro]
+];
+
+let qual = 'viga';
 
 export function mountViewSimulador(container) {
   container.innerHTML = `
     <div class="stack">
       <div class="card no-print" style="padding: 10px 14px;">
-        <div class="mode-switch sim-troca" role="group" aria-label="O que simular">
-          <button type="button" class="mode-btn ${qual === 'viga' ? 'active' : ''}" data-qual="viga">Viga aguenta?</button>
-          <button type="button" class="mode-btn ${qual === 'laje' ? 'active' : ''}" data-qual="laje">Laje e escoras aguentam?</button>
+        <p class="sim-pergunta" id="sim-pergunta">O que você quer ver se aguenta?</p>
+        <div class="mode-switch sim-troca" role="group" aria-labelledby="sim-pergunta">
+          ${ASSUNTOS.map(([id, nome]) => `<button type="button" class="mode-btn ${qual === id ? 'active' : ''}" data-qual="${id}" aria-pressed="${qual === id}">${nome}</button>`).join('')}
         </div>
       </div>
       <div id="sim-corpo"></div>
@@ -20,7 +35,5 @@ export function mountViewSimulador(container) {
     mountViewSimulador(container);
   }));
 
-  const corpo = container.querySelector('#sim-corpo');
-  if (qual === 'viga') montarSimViga(corpo);
-  else montarSimLaje(corpo);
+  ASSUNTOS.find(([id]) => id === qual)[2](container.querySelector('#sim-corpo'));
 }

@@ -1,3 +1,4 @@
+import { salvarArquivo } from '../core/aparelho.js';
 import { BITOLAS_ACO } from '../core/constants.js';
 import { carregarMapaPrecos } from '../core/precos.js';
 import {
@@ -9,7 +10,7 @@ import {
   exportFullBackup,
   importFullBackup
 } from '../core/storage.js';
-import { listBudgetEntries, removeBudgetEntry } from '../core/budgetBus.js';
+import { clearBudget, listBudgetEntries, removeBudgetEntry } from '../core/budgetBus.js';
 import { gerarEImprimirRelatorio } from '../core/pdfReport.js';
 import { escXml } from '../svg/svgHelper.js';
 
@@ -18,6 +19,8 @@ let orcSubTab = 'resumo'; // 'resumo' | 'precos' | 'fotos' | 'backup'
 function fmtBRL(v) {
   return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
+
+const temMaoDeObra = lista => lista.some(m => m.codigo.startsWith('mao_obra'));
 
 function getPesoBarra12m(codigo) {
   const mapMm = {
@@ -44,7 +47,7 @@ function consolidarDados(entradas, mapaPrecos) {
     let custoEtapa = 0;
 
     for (const mat of ent.materiais || []) {
-      const ref = mapaPrecos[mat.codigo] || { nome: mat.nome, un: mat.un, preco: 0 };
+      const ref = mapaPrecos[mat.codigo] || { nome: mat.nome, un: mat.un, preco: mat.preco || 0 }; // mão de obra traz o próprio preço
       const precoUnit = Number(ref.preco) || 0;
       const qtdNum = Number(mat.qtd) || 0;
       custoEtapa += qtdNum * precoUnit;
@@ -223,7 +226,7 @@ export async function mountViewOrcamento(container, appState, notify) {
         nomeObra: container.querySelector('#o-nome').value,
         cliente: container.querySelector('#o-cli').value
       },
-      consolidado,
+      consolidado: consolidado.filter(m => !m.codigo.startsWith('mao_obra')), // folha de compras: só material
       porEtapa,
       entradas,
       fotos: [],
@@ -291,7 +294,7 @@ function renderSubResumo(subBody, data, rerender, notify) {
                 </tr>
               `).join('')}
               <tr style="background: var(--bg-elevated);">
-                <td colspan="3"><strong>TOTAL GERAL DE MATERIAIS</strong></td>
+                <td colspan="3"><strong>TOTAL GERAL${temMaoDeObra(consolidado) ? ' (materiais e mão de obra)' : ' DE MATERIAIS'}</strong></td>
                 <td class="mono" style="font-size:1.08rem;"><strong>${fmtBRL(totalGeral)}</strong></td>
               </tr>
             </tbody>
@@ -349,7 +352,7 @@ function renderSubResumo(subBody, data, rerender, notify) {
 
   subBody.querySelector('#btn-clear-orc')?.addEventListener('click', async () => {
     if (!confirm('Deseja apagar todos os itens salvos no orçamento atual?')) return;
-    await dbClear('orcamento');
+    await clearBudget();
     notify('Orçamento limpo.');
     rerender();
   });
@@ -533,15 +536,13 @@ function renderSubBackup(subBody, rerender, notify) {
 
   subBody.querySelector('#btn-export-json').addEventListener('click', async () => {
     const backup = await exportFullBackup();
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
     const dataStr = new Date().toISOString().slice(0, 10);
-    a.href = url;
-    a.download = `obramaster-backup-${dataStr}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    notify('Backup .json exportado com sucesso!');
+    try {
+      const salvou = await salvarArquivo(`obramaster-backup-${dataStr}.json`, JSON.stringify(backup, null, 2));
+      notify(salvou ? 'Backup .json exportado com sucesso!' : 'O backup não foi salvo.');
+    } catch (err) {
+      notify(`Falha ao salvar o backup: ${err.message}`);
+    }
   });
 
   subBody.querySelector('#inp-import-json').addEventListener('change', async (e) => {

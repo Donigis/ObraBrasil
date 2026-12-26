@@ -1,8 +1,11 @@
+import { imprimir } from '../core/aparelho.js';
 import { CARGAS_PRESET_OBRA, NBR6118 } from '../core/constants.js';
 import { calcularFlexViga } from '../engines/flexViga.js';
 import { renderCorteVigaSvg, renderLongitudinalVigaSvg } from '../svg/vigaSvg.js';
 import { describeFck, formatBarras, fmtNum, labelFor } from '../core/translator.js';
 import { addBudgetEntry } from '../core/budgetBus.js';
+import { lerNumero } from '../core/campos.js';
+import { escXml } from '../svg/svgHelper.js';
 import { montarVigaCalculada } from './simVigaPainel.js';
 
 const defaultFormState = {
@@ -18,7 +21,6 @@ const defaultFormState = {
   qCarga: 22.0,
   somarPesoProprio: true,
   fck: 25,
-  acoLong: 'CA-50',
   phiEstribo: 5.0,
   caa: 2,
   brita: 1
@@ -41,7 +43,7 @@ export function mountViewVigas(container, appState, notify) {
 
         <div class="field">
           <label for="v-nome">Identificação da Viga</label>
-          <input id="v-nome" class="input" type="text" value="${formState.nomeViga}" />
+          <input id="v-nome" class="input" type="text" value="${escXml(formState.nomeViga)}" />
         </div>
 
         <div class="row-2">
@@ -56,7 +58,8 @@ export function mountViewVigas(container, appState, notify) {
             <label for="v-apoio">${labelFor(mode, 'Como está apoiada', 'Condição de Apoio')}</label>
             <select id="v-apoio" class="select">
               <option value="biapoiada" ${formState.apoio === 'biapoiada' ? 'selected' : ''}>Biapoiada (entre 2 pilares)</option>
-              <option value="engastada" ${formState.apoio === 'engastada' ? 'selected' : ''}>Contínua / Engastada</option>
+              <option value="continua" ${formState.apoio === 'continua' ? 'selected' : ''}>Contínua (passa por cima de um pilar)</option>
+              <option value="engastada" ${formState.apoio === 'engastada' ? 'selected' : ''}>Engastada nas duas pontas</option>
               <option value="balanco" ${formState.apoio === 'balanco' ? 'selected' : ''}>Em Balanço (marquise/sacada)</option>
             </select>
           </div>
@@ -119,7 +122,7 @@ export function mountViewVigas(container, appState, notify) {
           <div class="field">
             <label for="v-fck">${labelFor(mode, 'Força do Concreto', 'fck do Concreto')}</label>
             <select id="v-fck" class="select">
-              <option value="20" ${formState.fck === 20 ? 'selected' : ''}>20 MPa (Padrão)</option>
+              <option value="20" ${formState.fck === 20 ? 'selected' : ''}>20 MPa (só zona rural / seco)</option>
               <option value="25" ${formState.fck === 25 ? 'selected' : ''}>25 MPa (Forte — Recomendado)</option>
               <option value="30" ${formState.fck === 30 ? 'selected' : ''}>30 MPa (Estrutural Pesado)</option>
               <option value="35" ${formState.fck === 35 ? 'selected' : ''}>35 MPa (Alta Resistência)</option>
@@ -136,14 +139,7 @@ export function mountViewVigas(container, appState, notify) {
           </div>
         </div>
 
-        <div class="row-3">
-          <div class="field">
-            <label for="v-aco">Aço Long.</label>
-            <select id="v-aco" class="select">
-              <option value="CA-50" ${formState.acoLong === 'CA-50' ? 'selected' : ''}>CA-50</option>
-              <option value="CA-60" ${formState.acoLong === 'CA-60' ? 'selected' : ''}>CA-60</option>
-            </select>
-          </div>
+        <div class="row-2">
           <div class="field">
             <label for="v-est">Estribo</label>
             <select id="v-est" class="select">
@@ -187,7 +183,7 @@ export function mountViewVigas(container, appState, notify) {
         <!-- RESUMO PRINCIPAL -->
         <div class="card stack">
           <h2 class="card-title">
-            <span>${formState.nomeViga} — ${labelFor(mode, 'Resumo de Ferragem e Concreto', 'Memorial Resumido NBR 6118')}</span>
+            <span>${escXml(formState.nomeViga)} — ${labelFor(mode, 'Resumo de Ferragem e Concreto', 'Memorial Resumido NBR 6118')}</span>
           </h2>
 
           <div class="kpi-grid">
@@ -307,7 +303,7 @@ function bindEvents(container, appState, res, notify) {
     const el = container.querySelector(id);
     if (!el) return;
     el.addEventListener('change', () => {
-      formState[key] = isNum ? Number(el.value) : el.value;
+      formState[key] = isNum ? lerNumero(el, formState[key]) : el.value;
       if (key === 'qCarga') formState.cargaPreset = 'custom';
       rerender();
     });
@@ -324,7 +320,6 @@ function bindEvents(container, appState, res, notify) {
   bindVal('#v-carga', 'qCarga', true);
   bindVal('#v-fck', 'fck', true);
   bindVal('#v-caa', 'caa', true);
-  bindVal('#v-aco', 'acoLong', false);
   bindVal('#v-est', 'phiEstribo', true);
   bindVal('#v-brita', 'brita', true);
 
@@ -346,7 +341,7 @@ function bindEvents(container, appState, res, notify) {
     });
   }
 
-  container.querySelector('#btn-print-viga')?.addEventListener('click', () => window.print());
+  container.querySelector('#btn-print-viga')?.addEventListener('click', () => imprimir());
 
   container.querySelector('#btn-add-budget')?.addEventListener('click', async () => {
     const q = res.quantitativos;
