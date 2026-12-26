@@ -1,10 +1,14 @@
+import { aoImprimir, imprimir } from './aparelho.js';
 import { escXml } from '../svg/svgHelper.js';
 
 /**
  * Gera relatório A4 offline (Modo Técnico Completo ou Folha de Obra Simplificada para o Pedreiro)
- * injetando uma folha dedicada no DOM antes de chamar window.print().
+ * injetando uma folha dedicada no DOM antes de abrir a impressão.
  * Compatível com Navegadores, Electron e Android WebView (Capacitor) sem bloqueio de pop-up.
  */
+
+const mostrarApp = () => document.body.classList.remove('printing-report');
+aoImprimir(() => {}, mostrarApp);
 
 function fmtBRL(v) {
   return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -53,7 +57,7 @@ export function gerarEImprimirRelatorio({
       <thead><tr><th>Etapa da Obra</th><th style="text-align:right;">Custo Estimado (R$)</th></tr></thead>
       <tbody>
         ${porEtapa.map(e => `<tr><td>${escXml(e.etapa)}</td><td style="text-align:right;"><strong>${fmtBRL(e.total)}</strong></td></tr>`).join('')}
-        <tr class="rpt-total-row"><td>TOTAL GERAL ESTIMADO DE MATERIAIS</td><td style="text-align:right;">${fmtBRL(totalGeral)}</td></tr>
+        <tr class="rpt-total-row"><td>TOTAL GERAL ESTIMADO ${consolidado.some(m => m.codigo.startsWith('mao_obra')) ? '(MATERIAIS E MÃO DE OBRA)' : 'DE MATERIAIS'}</td><td style="text-align:right;">${fmtBRL(totalGeral)}</td></tr>
       </tbody>
     </table>
   ` : '';
@@ -120,16 +124,12 @@ export function gerarEImprimirRelatorio({
 
   document.body.classList.add('printing-report');
 
-  const cleanup = () => {
-    document.body.classList.remove('printing-report');
-    window.removeEventListener('afterprint', cleanup);
-  };
-  window.addEventListener('afterprint', cleanup);
-
   // Pequeno atraso garante renderização das imagens antes da caixa de impressão
-  setTimeout(() => {
-    window.print();
-    // Fallback de limpeza caso o ambiente não dispare afterprint
-    setTimeout(cleanup, 1500);
+  setTimeout(async () => {
+    try {
+      await imprimir(`ObraMaster - ${obraInfo.nomeObra || 'Minha Obra'}`);
+    } finally {
+      setTimeout(mostrarApp, 1500); // caso o ambiente não avise que a impressão terminou
+    }
   }, 120);
 }
