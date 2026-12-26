@@ -1,4 +1,5 @@
 import { barrasPorCorte } from '../core/barras.js';
+import { alertaFckMinimo } from '../core/constants.js';
 import { limitesLajeMacica } from './resistencia.js';
 import { comprasConcreto } from './tracos.js';
 
@@ -32,7 +33,7 @@ export function calcularLaje(params) {
   const enchimento = params.enchimento === 'ceramica' ? 'ceramica' : 'eps';
   const capaCm = Math.max(4, Number(params.capaCm) || PERFIS_TRELICADA[modeloH].capaMinCm);
   const espMacicaCm = Math.max(8, Number(params.espMacicaCm) || 12);
-  const perdaPct = Math.max(0, Math.min(25, Number(params.perdaPct) ?? 8));
+  const perdaPct = Math.max(0, Math.min(25, Number(params.perdaPct ?? 8) || 0));
   const malhaId = MALHAS_POP[params.malhaPop] ? params.malhaPop : 'Q92';
   const fck = Number(params.fck) || 25;
   const temContinuidade = params.temContinuidade !== false;
@@ -183,6 +184,8 @@ export function calcularLaje(params) {
       tecnico: `Volume ≥ 5,0 m³: recomenda-se concreto dosado em central (bombeado) para homogeneidade do fck e eliminação de juntas frias.`
     });
   }
+  const avisoFck = alertaFckMinimo(fck);
+  if (avisoFck) alertas.push(avisoFck);
   if (alertas.length === 0) {
     alertas.push({
       nivel: 'ok',

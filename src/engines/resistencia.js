@@ -10,13 +10,18 @@ import { NBR6118, BITOLAS_ACO } from '../core/constants.js';
 const ES = 21000; // módulo do aço, kN/cm²
 const EPS_CU = 0.0035; // encurtamento último do concreto
 
+// continua = vão que passa por cima de um pilar numa ponta (2 vãos iguais): 9/128 no vão e 1/8 no apoio
 export const COEF_MOMENTO = {
   biapoiada: [{ face: 'inf', c: 1 / 8 }],
+  continua: [{ face: 'inf', c: 9 / 128 }, { face: 'sup', c: 1 / 8 }],
   engastada: [{ face: 'inf', c: 1 / 24 }, { face: 'sup', c: 1 / 12 }],
   balanco: [{ face: 'sup', c: 1 / 2 }]
 };
 
-const COEF_FLECHA = { biapoiada: 5 / 384, engastada: 1 / 384, balanco: 1 / 8 };
+/** Cortante máximo = coeficiente × q × L. */
+export const COEF_CORTANTE = { biapoiada: 1 / 2, continua: 5 / 8, engastada: 1 / 2, balanco: 1 };
+
+const COEF_FLECHA = { biapoiada: 5 / 384, continua: 1 / 185, engastada: 1 / 384, balanco: 1 / 8 };
 
 export function areaAco(qtd, mm) {
   const b = BITOLAS_ACO.find(item => item.mm === mm);

@@ -1,6 +1,7 @@
 import { NBR6118 } from '../core/constants.js';
 import { calcularFlexViga } from './flexViga.js';
 import {
+  COEF_CORTANTE,
   COEF_MOMENTO,
   alturaUtilReal,
   areaAco,
@@ -97,7 +98,7 @@ export function limitesViga(params) {
 
   const dCort = Math.min(...secoes.map(sec => faces[sec.face].d));
   const geoCort = { bw, d: dCort, fck, phiEstriboMm, sEstriboCm: s };
-  const cCort = apoio === 'balanco' ? 1 : 0.5;
+  const cCort = COEF_CORTANTE[apoio];
   const cCalc = resistenciaCortante(geoCort);
   const cRup = resistenciaCortante({ ...geoCort, rompimento: true });
   const cortante = {
