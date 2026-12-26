@@ -1,4 +1,4 @@
-import { dbGetAll, dbPut, dbDelete } from './storage.js';
+import { dbClear, dbGetAll, dbPut, dbDelete } from './storage.js';
 
 /**
  * Barramento central de orçamento: recebe quantitativos de qualquer módulo
@@ -33,6 +33,11 @@ export async function addBudgetEntry(entry) {
 
 export async function listBudgetEntries() {
   return dbGetAll('orcamento');
+}
+
+export async function clearBudget() {
+  await dbClear('orcamento');
+  await emitChange();
 }
 
 export async function removeBudgetEntry(id) {

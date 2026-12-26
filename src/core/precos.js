@@ -22,7 +22,11 @@ const CATALOGO_PRECOS_EXTRA = {
   piso_m2:             { nome: 'Piso / Porcelanato', un: 'm²', preco: 69.0 },
   argamassa_colante_sc:{ nome: 'Argamassa Colante 20kg', un: 'sc', preco: 29.0 },
   rejunte_kg:          { nome: 'Rejunte Flexível', un: 'kg', preco: 9.50 },
-  tinta_litro:         { nome: 'Tinta Acrílica Premium (por Litro)', un: 'L', preco: 26.0 }
+  tinta_litro:         { nome: 'Tinta Acrílica Premium (por Litro)', un: 'L', preco: 26.0 },
+  selador_litro:       { nome: 'Selador Acrílico (por Litro)', un: 'L', preco: 11.0 },
+  cumeeira_ceramica_un:{ nome: 'Cumeeira Cerâmica', un: 'un', preco: 6.50 },
+  cumeeira_fibro_un:   { nome: 'Cumeeira Fibrocimento (1,10m)', un: 'un', preco: 48.0 },
+  cumeeira_metalica_m: { nome: 'Cumeeira Metálica', un: 'm', preco: 42.0 }
 };
 
 export async function carregarMapaPrecos() {

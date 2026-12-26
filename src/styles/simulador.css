@@ -1,4 +1,4 @@
-/* Simulador Visual (viga e laje) e calculadora "Quanto Vou Gastar" */
+/* Simulador Visual e calculadora "Quanto Vou Gastar" */
 :root {
   --sim-ok: #16a34a;
   --sim-limite: #eab308;
@@ -6,6 +6,7 @@
   --sim-colapso: #b91c1c;
   --sim-aco: #1e293b;
   --sim-estribo: #334155;
+  --sim-terra: #b08968;
 }
 
 .sim-troca {
@@ -61,7 +62,7 @@
   50% { transform: translateY(2px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sim-setas, .mat-cai, .mat-surge { animation: none !important; }
+  .sim-setas, .sim-vento, .mat-cai, .mat-surge { animation: none !important; }
 }
 
 /* Medidor de limites */
@@ -111,6 +112,21 @@
   .sim-fatia { max-width: 150px; margin: 0 auto; }
 }
 
+.sim-pergunta { margin: 0 0 8px; font-weight: 800; font-size: 1.05rem; }
+.sim-chips-rotulo { display: block; margin-bottom: 6px; font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); }
+.sim-vento { animation: sim-vento 0.9s linear infinite; }
+@keyframes sim-vento {
+  from { transform: translateX(-14px); opacity: 0.2; }
+  60% { opacity: 1; }
+  to { transform: translateX(22px); opacity: 0.2; }
+}
+
+/* Onde e como quebra: destaca o jeito que a peça montada quebraria */
+.sim-modos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.sim-modos li { border: 2px solid var(--border-color); border-radius: var(--radius-sm); padding: 10px 12px; }
+.sim-modos li.ativo { border-color: var(--sim-colapso); box-shadow: inset 6px 0 0 var(--sim-colapso); padding-left: 18px; }
+.sim-modos li.ativo strong::after { content: ' ← o ponto fraco daqui'; font-weight: 700; font-size: 0.85rem; }
+.sim-modos p { margin: 4px 0 0; font-size: 0.92rem; }
 .sim-trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
 .sim-trio figure { margin: 0; border: 3px solid var(--border-color); border-radius: var(--radius-sm); overflow: hidden; background: var(--svg-bg); }
 .sim-trio figure[data-estado="ok"] { border-color: var(--sim-ok); }
@@ -150,19 +166,74 @@
 .mat-etapas { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .tech-table tfoot td { font-weight: 900; background: var(--bg-elevated); }
 
+/* No celular o desenho encolhe: as letras dele crescem para continuar legíveis */
+@media (max-width: 560px) {
+  .sim-palco text[font-size='20'] { font-size: 27px; }
+  .sim-palco text[font-size='17'] { font-size: 22px; }
+  .sim-palco text[font-size='15'] { font-size: 21px; }
+}
+
 @media print {
   .sim-palco, .sim-testar, .sim-troca { display: none !important; }
+  .ferr-folha { display: block !important; }
 }
 
 [data-theme="dark"] {
   --sim-aco: #0f172a;
   --sim-estribo: #1e293b;
+  --sim-terra: #7a5a3e;
 }
 
-/* As 8 abas cabem inteiras na tela do computador */
+/* As 9 abas cabem inteiras na tela do computador */
 @media (min-width: 900px) {
   .app-nav { flex-wrap: wrap; }
 }
 @media (min-width: 900px) and (max-width: 1360px) {
   .nav-tab { padding: 8px 9px; font-size: 0.84rem; }
+}
+
+/* Ferramentas */
+.ferr-folha { display: none; }
+.ferr-folha h1 { margin: 0 0 6px; font-size: 1.3rem; }
+.ferr-folha p { margin: 0 0 10px; }
+.ferr-menu { display: grid; gap: 14px; }
+.ferr-menu h2 { margin: 0 0 6px; font-size: 0.95rem; font-weight: 800; }
+.ferr-lista { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); }
+.ferr-botao {
+  text-align: left;
+  min-height: var(--tap-min);
+  padding: 9px 12px;
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.ferr-botao:hover { border-color: var(--border-strong); }
+.ferr-botao:focus-visible { outline: 3px solid var(--brand-primary); outline-offset: 1px; }
+.ferr-botao strong { display: block; font-size: 0.92rem; line-height: 1.25; }
+.ferr-botao span { display: block; margin-top: 2px; font-size: 0.8rem; color: var(--text-secondary); }
+.ferr-botao.active { border-color: var(--brand-primary); background: var(--warn-bg); color: var(--warn-text); }
+.ferr-botao.active span { color: inherit; }
+.ferr-nota { margin: -6px 0 0; }
+.ferr-marcada td { background: var(--ok-bg); color: var(--ok-text); }
+.ferr-pecas { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr) 44px; gap: 8px; align-items: center; }
+.ferr-pecas .btn { padding: 0; min-height: var(--tap-min); }
+.ferr-pecas .select, .ferr-pecas .input { padding: 10px 8px; }
+.ferr-cab { font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); }
+.ferr-corte { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; align-items: start; }
+.ferr-corte > strong { font-size: 1.15rem; line-height: 30px; }
+.ferr-barra { display: flex; height: 30px; background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: 4px; overflow: hidden; }
+.ferr-barra i {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-right: 2px solid var(--bg-surface);
+  color: #ffffff;
+  font-style: normal;
+  font-size: 0.78rem;
+  font-weight: 800;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }

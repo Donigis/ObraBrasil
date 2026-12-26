@@ -1,6 +1,6 @@
 {
   "name": "obramaster-pro",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "ObraMaster PRO (Motor FlexViga) — Pré-dimensionamento estrutural NBR 6118, concretos e orçamento 100% offline.",
   "main": "electron/main.js",
   "scripts": {

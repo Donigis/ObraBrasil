@@ -1,5 +1,6 @@
-import { BITOLAS_ACO, NBR6118 } from '../core/constants.js';
+import { BITOLAS_ACO, NBR6118, alertaFckMinimo } from '../core/constants.js';
 import { barrasPorCorte } from '../core/barras.js';
+import { limitesColuna } from './simuladorColuna.js';
 import { comprasConcreto, sacosParaComprar } from './tracos.js';
 
 /**
@@ -103,6 +104,8 @@ export function calcularSapata(params) {
       tecnico: `Sapata rígida verificada (H ≥ (A-ap)/3, σ_atuante = ${((Nk * 1.05) / (A * B) * 10).toFixed(3)} MPa ≤ ${sigmaMpa} MPa).`
     });
   }
+  const avisoFck = alertaFckMinimo(fck);
+  if (avisoFck) alertas.push(avisoFck);
 
   return {
     tipo: 'sapata',
@@ -131,8 +134,8 @@ export function calcularBlocoBrocas(params) {
   const qtdBlocos = Math.max(1, Number(params.qtdBlocos) || 1);
   const fck = Number(params.fck) || 25;
 
-  // Dimensões usuais do bloco de coroamento (espaçamento mínimo entre estacas = 2,5 * D)
-  const distEixosCm = Math.ceil((2.5 * diamBrocaCm) / 5) * 5;
+  // Dimensões usuais do bloco de coroamento (estaca moldada no local: 3 * D entre eixos)
+  const distEixosCm = Math.ceil((3 * diamBrocaCm) / 5) * 5;
   const folgaBorda = Math.max(15, Math.ceil((diamBrocaCm * 0.6) / 5) * 5);
 
   let blocoA = diamBrocaCm + 2 * folgaBorda;
@@ -179,9 +182,15 @@ export function calcularBlocoBrocas(params) {
       {
         nivel: 'ok',
         pedreiro: `Bloco de ${blocoA}×${blocoB}×${blocoH} cm sobre ${numBrocas} broca(s) de Ø${diamBrocaCm}cm (${profBrocaM}m). Deixe a ponta da broca entrar 5 a 10 cm dentro do bloco e ligue sempre os blocos com viga baldrame!`,
-        tecnico: `Bloco rígido sobre ${numBrocas} estaca(s) escavada(s) (espaçamento 2,5D = ${distEixosCm} cm). Prever vigas de travamento ortogonais (NBR 6122).`
-      }
-    ]
+        tecnico: `Bloco rígido sobre ${numBrocas} estaca(s) escavada(s) (espaçamento 3D = ${distEixosCm} cm). Prever vigas de travamento ortogonais (NBR 6122).`
+      },
+      {
+        nivel: 'warn',
+        pedreiro: 'Aqui só tem a quantidade de material. Quanto a broca segura depende do chão: veja em Ferramentas, "Sondagem: o que o chão segura".',
+        tecnico: 'Este módulo só quantifica. A capacidade de carga da estaca deve ser verificada com SPT (Ferramentas → Sondagem).'
+      },
+      alertaFckMinimo(fck)
+    ].filter(Boolean)
   };
 }
 
@@ -228,8 +237,9 @@ export function calcularBaldrame(params) {
         nivel: 'warn',
         pedreiro: `NUNCA pule a impermeabilização do baldrame! Passe argamassa polimérica ou tinta asfáltica no topo e nas laterais antes de subir a parede, senão o reboco vai descascar por umidade do chão.`,
         tecnico: `Cobrimento mínimo em contato com solo: 4,0 a 5,0 cm (ou lastro magro + forma). Prever barreira capilar em topo e faces laterais (NBR 9575).`
-      }
-    ]
+      },
+      alertaFckMinimo(fck)
+    ].filter(Boolean)
   };
 }
 
@@ -249,39 +259,32 @@ export function calcularPilar(params) {
   const gammaN = menorDim < 19 ? Math.max(1.0, 1.95 - 0.05 * menorDim) : 1.0;
   const Nd = Nk * NBR6118.GAMMA_F * gammaN;
 
-  const fcd = (fck / NBR6118.GAMMA_C) / 10; // kN/cm²
-  const fyd = (500 / NBR6118.GAMMA_S) / 10;
+  const fyd = (500 / NBR6118.GAMMA_S) / 10; // kN/cm²
 
   // Índice de esbeltez (aproximação pilar birotulado Le = L)
   const lambda = (L * 100 * Math.sqrt(12)) / menorDim;
 
-  // Pré-dimensionamento à flexo-compressão normal (fator conservador 0.68 no concreto para excentricidade mínima)
-  const capConcretoKn = 0.68 * fcd * Ac;
-  const AsCalc = Math.max(0, (Nd - capConcretoKn) / 40.0);
   const AsMin = Math.max((0.15 * Nd) / fyd, 0.004 * Ac);
   const AsMax = 0.04 * Ac;
-  const AsFinal = Math.max(AsCalc, AsMin);
 
-  // Escolha de barras longitudinais (mínimo Ø10mm pela NBR 6118, sempre número par >= 4)
-  const bitolasPilar = BITOLAS_ACO.filter(bt => bt.mm >= 10.0 && bt.mm <= 20.0);
-  let escolha = null;
-
-  for (const bt of bitolasPilar) {
-    let n = Math.max(4, Math.ceil(AsFinal / bt.areaCm2));
-    if (n % 2 !== 0) n += 1;
-    // Se a face maior >= 35 cm, mínimo 6 barras
-    if (maiorDim >= 35 && n < 6) n = 6;
-    if (n <= 10) {
-      escolha = { bitola: bt, qtdBarras: n, areaEf: n * bt.areaCm2 };
-      break;
+  // Barras longitudinais: mínimo Ø10 mm, número par >= 4 (6 se a face maior >= 35 cm).
+  // Cada opção passa pela verificação completa: momento mínimo + 2ª ordem (a coluna que verga com o peso).
+  const limite = (qtdBarras, mm) => limitesColuna({ b, h, L, topo: 'preso', fck, qtd: qtdBarras, mm, sEstribo: 5, foraCm: 0 });
+  const opcoes = [];
+  for (const bt of BITOLAS_ACO.filter(x => x.mm >= 10.0 && x.mm <= 20.0)) {
+    for (let n = maiorDim >= 35 ? 6 : 4; n <= 12; n += 2) {
+      opcoes.push({ bitola: bt, qtdBarras: n, areaEf: n * bt.areaCm2 });
     }
   }
-  if (!escolha) {
-    const bt = bitolasPilar[bitolasPilar.length - 1];
-    let n = Math.max(4, Math.ceil(AsFinal / bt.areaCm2));
-    if (n % 2 !== 0) n += 1;
-    escolha = { bitola: bt, qtdBarras: n, areaEf: n * bt.areaCm2 };
-  }
+  const pesoDeObra = o => o.areaEf + 0.25 * o.qtdBarras; // menos ferro, mas sem encher de barra fina
+  opcoes.sort((x, y) => pesoDeObra(x) - pesoDeObra(y));
+  const cabem = opcoes.filter(o => o.areaEf <= AsMax);
+  const cargaMax = o => { const l = limite(o.qtdBarras, o.bitola.mm); return l.norma - l.pesoProprio; };
+  let escolha = cabem.find(o => o.areaEf >= AsMin * 0.999 && cargaMax(o) >= Nk);
+  const passa = Boolean(escolha);
+  if (!escolha) escolha = cabem.reduce((m, o) => (!m || o.areaEf > m.areaEf ? o : m), null) || opcoes[0];
+  const NkMax = cargaMax(escolha);
+  const AsFinal = escolha.areaEf;
 
   // Estribos de pilar (NBR 6118 item 18.4.3)
   const phiEstMm = escolha.bitola.mm >= 20 ? 6.3 : 5.0;
@@ -296,7 +299,7 @@ export function calcularPilar(params) {
   const compBarraComEsperaM = L + 0.6; // +60 cm de espera para laje/pilar superior
   const barrasLong12m = barrasPorCorte(escolha.qtdBarras * qtd, compBarraComEsperaM);
   const qtdEstribosUnit = Math.ceil((L * 100) / sAdotado) + 2;
-  const perimEstM = (2 * Math.max(6, b - 5) + 2 * Math.max(6, h - 5) + 12) / 100;
+  const perimEstM = (2 * Math.max(6, b - 6) + 2 * Math.max(6, h - 6) + 12) / 100;
   const barrasEst12m = barrasPorCorte(qtdEstribosUnit * qtd, perimEstM);
 
   // Alertas NBR 6118
@@ -315,11 +318,11 @@ export function calcularPilar(params) {
       tecnico: `Seção transversal Ac = ${Ac} cm² < 360 cm² (mínimo normativo NBR 6118).`
     });
   }
-  if (escolha.areaEf > AsMax) {
+  if (!passa) {
     alertas.push({
       nivel: 'err',
-      pedreiro: `Carga muito pesada para esse tamanho de pilar (excesso de ferro)! Aumente o tamanho do pilar.`,
-      tecnico: `Taxa de armadura > 4% Ac (${AsMax.toFixed(2)} cm²). Aumente a seção de concreto ou o fck.`
+      pedreiro: `Peso demais para esse pilar! Com ${L.toFixed(2).replace('.', ',')} m de altura, ${b}×${h} cm segura no máximo ${(NkMax / 10).toFixed(1).replace('.', ',')} toneladas, mesmo cheio de ferro. Aumente a largura menor do pilar.`,
+      tecnico: `N_k = ${Nk} kN > N_k,máx = ${NkMax.toFixed(0)} kN com As = ${escolha.areaEf.toFixed(2)} cm² (limite 4% Ac = ${AsMax.toFixed(2)} cm²), incluindo 2ª ordem local. Aumentar a seção ou o fck.`
     });
   }
   if (lambda > 90) {
@@ -339,9 +342,11 @@ export function calcularPilar(params) {
     alertas.push({
       nivel: 'ok',
       pedreiro: `Pilar ${b}×${h} cm aprovado! Use ferro no mínimo 10mm (3/8") e deixe 60 cm de ferro sobrando para cima se houver continuação.`,
-      tecnico: `Seção Ac = ${Ac} cm² (≥ 360), λ = ${lambda.toFixed(1)}, taxa ρ = ${((escolha.areaEf / Ac) * 100).toFixed(2)}% dentro dos limites NBR 6118.`
+      tecnico: `Seção Ac = ${Ac} cm² (≥ 360), λ = ${lambda.toFixed(1)}, taxa ρ = ${((escolha.areaEf / Ac) * 100).toFixed(2)}% dentro dos limites NBR 6118, com 2ª ordem local (pilar-padrão, curvatura aproximada).`
     });
   }
+  const avisoFck = alertaFckMinimo(fck);
+  if (avisoFck) alertas.push(avisoFck);
 
   return {
     tipo: 'pilar',

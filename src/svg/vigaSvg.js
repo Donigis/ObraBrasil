@@ -183,7 +183,7 @@ export function renderLongitudinalVigaSvg(res, mode) {
       <rect x="${beamX - pilarW / 2}" y="${beamY + beamH}" width="${pilarW}" height="42" fill="var(--svg-concrete)" stroke="var(--svg-concrete-stroke)" stroke-width="1.8" />
       <rect x="${beamX + beamW - pilarW / 2}" y="${beamY + beamH}" width="${pilarW}" height="42" fill="var(--svg-concrete)" stroke="var(--svg-concrete-stroke)" stroke-width="1.8" />
       <text x="${beamX}" y="${beamY + beamH + 55}" text-anchor="middle" fill="var(--svg-dim)" font-size="10" font-weight="700">${apoio === 'engastada' ? 'Apoio Engast.' : 'Pilar / Apoio'}</text>
-      <text x="${beamX + beamW}" y="${beamY + beamH + 55}" text-anchor="middle" fill="var(--svg-dim)" font-size="10" font-weight="700">${apoio === 'engastada' ? 'Apoio Engast.' : 'Pilar / Apoio'}</text>
+      <text x="${beamX + beamW}" y="${beamY + beamH + 55}" text-anchor="middle" fill="var(--svg-dim)" font-size="10" font-weight="700">${apoio === 'engastada' ? 'Apoio Engast.' : apoio === 'continua' ? 'Pilar do meio' : 'Pilar / Apoio'}</text>
     `;
   }
 

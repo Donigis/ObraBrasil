@@ -9,13 +9,21 @@ import {
 import { renderEscadaSvg } from '../svg/escadaSvg.js';
 import { fmtNum, labelFor } from '../core/translator.js';
 import { addBudgetEntry } from '../core/budgetBus.js';
+import { lerNumero } from '../core/campos.js';
+import { escXml } from '../svg/svgHelper.js';
+
+const CUMEEIRA = {
+  fibrocimento: { codigo: 'cumeeira_fibro_un', nome: 'Cumeeira Fibrocimento (1,10m)', un: 'un' },
+  metalica: { codigo: 'cumeeira_metalica_m', nome: 'Cumeeira Metálica', un: 'm' }
+};
+const CUMEEIRA_CERAMICA = { codigo: 'cumeeira_ceramica_un', nome: 'Cumeeira Cerâmica', un: 'un' };
 
 let subTab = 'alvenaria'; // 'alvenaria' | 'escada' | 'telhado' | 'acabamento'
 
 let alvForm = { nome: 'Alvenaria Térreo', blocoId: 'baiano_8', compM: 36, altM: 2.8, qtdPortas: 4, qtdJanelas: 4, outrosVaosM2: 0, perdaPct: 10 };
 let escForm = { nome: 'Escada Principal', desnivelCm: 288, larguraCm: 100, espLajeCm: 12, fck: 25, modoPiso: 'auto', pisoManualCm: 28 };
 let telForm = { nome: 'Telhado Residência', telhaId: 'romana', larguraM: 8.0, comprimentoM: 10.0, beiralM: 0.6, aguas: 2, inclinacaoPct: 35, perdaPct: 5 };
-let acabForm = { areaPisoM2: 65, perdaPisoPct: 10, pecaLadoACm: 60, pecaLadoBCm: 60, juntaMm: 2, tipoArgColante: 'AC-II', areaPinturaM2: 180, demaos: 2, rendimentoM2L: 9 };
+let acabForm = { areaPisoM2: 65, perdaPisoPct: 10, pecaLadoACm: 60, pecaLadoBCm: 60, juntaMm: 2, tipoArgColante: 'AC-II', areaPinturaM2: 180, demaos: 2, rendimentoM2L: 9, selador: true };
 
 export function mountViewAcabamentos(container, appState, notify) {
   const mode = appState.mode;
@@ -58,7 +66,7 @@ function renderAlvenaria(body, appState, notify, mode) {
         <h2 class="card-title">Cálculo de Alvenaria (Tijolos e Blocos)</h2>
         <div class="field">
           <label for="a-nome">Etapa / Cômodo</label>
-          <input id="a-nome" class="input" type="text" value="${alvForm.nome}" />
+          <input id="a-nome" class="input" type="text" value="${escXml(alvForm.nome)}" />
         </div>
         <div class="field">
           <label for="a-bloco">Tipo de Tijolo / Bloco</label>
@@ -101,7 +109,7 @@ function renderAlvenaria(body, appState, notify, mode) {
         ${res.alertas.map(a => `<div class="alert alert-${a.nivel}">${mode === 'pedreiro' ? a.pedreiro : a.tecnico}</div>`).join('')}
 
         <div class="card stack">
-          <h2 class="card-title">Resultado — ${alvForm.nome}</h2>
+          <h2 class="card-title">Resultado — ${escXml(alvForm.nome)}</h2>
           <div class="kpi-grid">
             <div class="kpi-box">
               <div class="kpi-label">Área de Parede (Líquida)</div>
@@ -127,12 +135,12 @@ function renderAlvenaria(body, appState, notify, mode) {
   const rerender = () => renderAlvenaria(body, appState, notify, mode);
   body.querySelector('#a-nome').addEventListener('change', e => { alvForm.nome = e.target.value; rerender(); });
   body.querySelector('#a-bloco').addEventListener('change', e => { alvForm.blocoId = e.target.value; rerender(); });
-  body.querySelector('#a-comp').addEventListener('change', e => { alvForm.compM = Number(e.target.value); rerender(); });
-  body.querySelector('#a-alt').addEventListener('change', e => { alvForm.altM = Number(e.target.value); rerender(); });
-  body.querySelector('#a-portas').addEventListener('change', e => { alvForm.qtdPortas = Number(e.target.value); rerender(); });
-  body.querySelector('#a-janelas').addEventListener('change', e => { alvForm.qtdJanelas = Number(e.target.value); rerender(); });
-  body.querySelector('#a-perda').addEventListener('change', e => { alvForm.perdaPct = Number(e.target.value); rerender(); });
-  body.querySelector('#a-outros').addEventListener('change', e => { alvForm.outrosVaosM2 = Number(e.target.value); rerender(); });
+  body.querySelector('#a-comp').addEventListener('change', e => { alvForm.compM = lerNumero(e.target, alvForm.compM); rerender(); });
+  body.querySelector('#a-alt').addEventListener('change', e => { alvForm.altM = lerNumero(e.target, alvForm.altM); rerender(); });
+  body.querySelector('#a-portas').addEventListener('change', e => { alvForm.qtdPortas = lerNumero(e.target, alvForm.qtdPortas); rerender(); });
+  body.querySelector('#a-janelas').addEventListener('change', e => { alvForm.qtdJanelas = lerNumero(e.target, alvForm.qtdJanelas); rerender(); });
+  body.querySelector('#a-perda').addEventListener('change', e => { alvForm.perdaPct = lerNumero(e.target, alvForm.perdaPct); rerender(); });
+  body.querySelector('#a-outros').addEventListener('change', e => { alvForm.outrosVaosM2 = lerNumero(e.target, alvForm.outrosVaosM2); rerender(); });
 
   body.querySelector('#btn-save-alv').addEventListener('click', async () => {
     await addBudgetEntry({
@@ -161,7 +169,7 @@ function renderEscada(body, appState, notify, mode) {
         <h2 class="card-title">Escada de Concreto (Fórmula de Blondel)</h2>
         <div class="field">
           <label for="e-nome">Identificação</label>
-          <input id="e-nome" class="input" type="text" value="${escForm.nome}" />
+          <input id="e-nome" class="input" type="text" value="${escXml(escForm.nome)}" />
         </div>
         <div class="row-2">
           <div class="field">
@@ -235,11 +243,11 @@ function renderEscada(body, appState, notify, mode) {
 
   const rerender = () => renderEscada(body, appState, notify, mode);
   body.querySelector('#e-nome').addEventListener('change', e => { escForm.nome = e.target.value; rerender(); });
-  body.querySelector('#e-h').addEventListener('change', e => { escForm.desnivelCm = Number(e.target.value); rerender(); });
-  body.querySelector('#e-larg').addEventListener('change', e => { escForm.larguraCm = Number(e.target.value); rerender(); });
+  body.querySelector('#e-h').addEventListener('change', e => { escForm.desnivelCm = lerNumero(e.target, escForm.desnivelCm); rerender(); });
+  body.querySelector('#e-larg').addEventListener('change', e => { escForm.larguraCm = lerNumero(e.target, escForm.larguraCm); rerender(); });
   body.querySelector('#e-modop').addEventListener('change', e => { escForm.modoPiso = e.target.value; rerender(); });
-  body.querySelector('#e-pman')?.addEventListener('change', e => { escForm.pisoManualCm = Number(e.target.value); rerender(); });
-  body.querySelector('#e-esp')?.addEventListener('change', e => { escForm.espLajeCm = Number(e.target.value); rerender(); });
+  body.querySelector('#e-pman')?.addEventListener('change', e => { escForm.pisoManualCm = lerNumero(e.target, escForm.pisoManualCm); rerender(); });
+  body.querySelector('#e-esp')?.addEventListener('change', e => { escForm.espLajeCm = lerNumero(e.target, escForm.espLajeCm); rerender(); });
 
   body.querySelector('#btn-save-esc').addEventListener('click', async () => {
     await addBudgetEntry({
@@ -334,11 +342,11 @@ function renderTelhado(body, appState, notify, mode) {
     telForm.inclinacaoPct = TIPOS_TELHA[telForm.telhaId].inclRecPct;
     rerender();
   });
-  body.querySelector('#tl-larg').addEventListener('change', e => { telForm.larguraM = Number(e.target.value); rerender(); });
-  body.querySelector('#tl-comp').addEventListener('change', e => { telForm.comprimentoM = Number(e.target.value); rerender(); });
-  body.querySelector('#tl-aguas').addEventListener('change', e => { telForm.aguas = Number(e.target.value); rerender(); });
-  body.querySelector('#tl-incl').addEventListener('change', e => { telForm.inclinacaoPct = Number(e.target.value); rerender(); });
-  body.querySelector('#tl-beiral').addEventListener('change', e => { telForm.beiralM = Number(e.target.value); rerender(); });
+  body.querySelector('#tl-larg').addEventListener('change', e => { telForm.larguraM = lerNumero(e.target, telForm.larguraM); rerender(); });
+  body.querySelector('#tl-comp').addEventListener('change', e => { telForm.comprimentoM = lerNumero(e.target, telForm.comprimentoM); rerender(); });
+  body.querySelector('#tl-aguas').addEventListener('change', e => { telForm.aguas = lerNumero(e.target, telForm.aguas); rerender(); });
+  body.querySelector('#tl-incl').addEventListener('change', e => { telForm.inclinacaoPct = lerNumero(e.target, telForm.inclinacaoPct); rerender(); });
+  body.querySelector('#tl-beiral').addEventListener('change', e => { telForm.beiralM = lerNumero(e.target, telForm.beiralM); rerender(); });
 
   body.querySelector('#btn-save-tel').addEventListener('click', async () => {
     await addBudgetEntry({
@@ -346,7 +354,8 @@ function renderTelhado(body, appState, notify, mode) {
       modulo: 'acabamentos',
       titulo: `${res.telha.nome} (${fmtNum(res.areaInclinadaM2, 1)} m², ${res.inclinacaoPct}%)`,
       materiais: [
-        { codigo: res.telha.codigoOrc, nome: res.telha.nome, qtd: res.qtdTelhas, un: telForm.telhaId === 'metalica' ? 'm²' : 'un' }
+        { codigo: res.telha.codigoOrc, nome: res.telha.nome, qtd: res.qtdTelhas, un: telForm.telhaId === 'metalica' ? 'm²' : 'un' },
+        ...(res.qtdCumeeiras > 0 ? [{ ...(CUMEEIRA[telForm.telhaId] || CUMEEIRA_CERAMICA), qtd: res.qtdCumeeiras }] : [])
       ]
     });
     notify('Telhado salvo no Orçamento Offline!');
@@ -411,6 +420,8 @@ function renderAcabamento(body, appState, notify) {
           </div>
         </div>
 
+        <label class="checkbox-row"><input id="ac-sel" type="checkbox" ${acabForm.selador ? 'checked' : ''} /><span>Parede nova: levar o selador para o orçamento</span></label>
+
         <button type="button" id="btn-save-acab" class="btn btn-primary btn-block">+ Salvar Acabamentos no Orçamento</button>
       </section>
 
@@ -460,14 +471,16 @@ function renderAcabamento(body, appState, notify) {
   `;
 
   const rerender = () => renderAcabamento(body, appState, notify);
-  body.querySelector('#ac-ap').addEventListener('change', e => { acabForm.areaPisoM2 = Number(e.target.value); rerender(); });
-  body.querySelector('#ac-perda').addEventListener('change', e => { acabForm.perdaPisoPct = Number(e.target.value); rerender(); });
-  body.querySelector('#ac-pa').addEventListener('change', e => { acabForm.pecaLadoACm = Number(e.target.value); rerender(); });
-  body.querySelector('#ac-pb').addEventListener('change', e => { acabForm.pecaLadoBCm = Number(e.target.value); rerender(); });
-  body.querySelector('#ac-junta').addEventListener('change', e => { acabForm.juntaMm = Number(e.target.value); rerender(); });
-  body.querySelector('#ac-pint').addEventListener('change', e => { acabForm.areaPinturaM2 = Number(e.target.value); rerender(); });
-  body.querySelector('#ac-dem').addEventListener('change', e => { acabForm.demaos = Number(e.target.value); rerender(); });
-  body.querySelector('#ac-rend').addEventListener('change', e => { acabForm.rendimentoM2L = Number(e.target.value); rerender(); });
+  body.querySelector('#ac-ap').addEventListener('change', e => { acabForm.areaPisoM2 = lerNumero(e.target, acabForm.areaPisoM2); rerender(); });
+  body.querySelector('#ac-perda').addEventListener('change', e => { acabForm.perdaPisoPct = lerNumero(e.target, acabForm.perdaPisoPct); rerender(); });
+  body.querySelector('#ac-pa').addEventListener('change', e => { acabForm.pecaLadoACm = lerNumero(e.target, acabForm.pecaLadoACm); rerender(); });
+  body.querySelector('#ac-pb').addEventListener('change', e => { acabForm.pecaLadoBCm = lerNumero(e.target, acabForm.pecaLadoBCm); rerender(); });
+  body.querySelector('#ac-junta').addEventListener('change', e => { acabForm.juntaMm = lerNumero(e.target, acabForm.juntaMm); rerender(); });
+  body.querySelector('#ac-pint').addEventListener('change', e => { acabForm.areaPinturaM2 = lerNumero(e.target, acabForm.areaPinturaM2); rerender(); });
+  body.querySelector('#ac-dem').addEventListener('change', e => { acabForm.demaos = lerNumero(e.target, acabForm.demaos); rerender(); });
+  body.querySelector('#ac-rend').addEventListener('change', e => { acabForm.rendimentoM2L = lerNumero(e.target, acabForm.rendimentoM2L); rerender(); });
+
+  body.querySelector('#ac-sel').addEventListener('change', e => { acabForm.selador = e.target.checked; });
 
   body.querySelector('#btn-save-acab').addEventListener('click', async () => {
     const materiais = [];
@@ -480,6 +493,7 @@ function renderAcabamento(body, appState, notify) {
     }
     if (res.pintura.areaPinturaM2 > 0) {
       materiais.push({ codigo: 'tinta_litro', nome: 'Tinta Acrílica Premium', qtd: Math.ceil(res.pintura.litrosTinta), un: 'L' });
+      if (acabForm.selador) materiais.push({ codigo: 'selador_litro', nome: 'Selador Acrílico', qtd: Math.ceil(res.pintura.litrosSelador), un: 'L' });
     }
     await addBudgetEntry({
       etapa: 'Acabamentos — Pisos & Pintura',

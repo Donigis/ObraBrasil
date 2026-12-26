@@ -35,8 +35,8 @@ export const TABELA_TRACOS = {
   },
   conc_20: {
     categoria: 'concreto',
-    nome: 'Concreto 20 MPa (Padrão Residencial)',
-    uso: 'Baldrames, vergas, contra-vergas e estruturas leves (CAA I)',
+    nome: 'Concreto 20 MPa (Estruturas Leves)',
+    uso: 'Pisos, vergas e contra-vergas. Peça com ferro só em zona rural ou ambiente seco (CAA I); na cidade use 25 MPa',
     fck: 20,
     acBase: 0.58,
     sacosPorM3: 6.2,

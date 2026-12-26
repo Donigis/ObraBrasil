@@ -3,6 +3,14 @@
   margin: 12mm;
 }
 
+html {
+  background: #ffffff !important;
+}
+
+.app-shell {
+  min-height: 0 !important;
+}
+
 body {
   background: #ffffff !important;
   color: #000000 !important;
@@ -14,6 +22,15 @@ body {
 .no-print,
 .toast-container {
   display: none !important;
+}
+
+/* No papel sai o aviso inteiro, mesmo no celular */
+.aviso-curto {
+  display: none !important;
+}
+
+.aviso-completo {
+  display: inline !important;
 }
 
 /* Modo impressão de folha de módulo (ex: Viga ou Laje) */
@@ -34,10 +51,8 @@ body {
 }
 
 .legal-banner {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  order: 99; /* sai no fim da folha, depois dos resultados */
+  break-inside: avoid;
   background: #ffffff !important;
   color: #111111 !important;
   border-top: 1px solid #000000;

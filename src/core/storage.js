@@ -90,7 +90,7 @@ export async function dbClear(storeName) {
 export async function exportFullBackup() {
   const payload = {
     app: 'ObraMaster PRO',
-    version: '1.0.0',
+    version: '1.2.0',
     exportedAt: new Date().toISOString(),
     data: {}
   };
@@ -105,14 +105,23 @@ export async function importFullBackup(backupObj) {
   if (!backupObj || !backupObj.data) {
     throw new Error('Arquivo de backup inválido.');
   }
+  const stores = STORES.filter(store => Array.isArray(backupObj.data[store]));
+  if (stores.length === 0) throw new Error('Este arquivo não tem dados do ObraMaster.');
 
-  for (const store of STORES) {
-    if (Array.isArray(backupObj.data[store])) {
-      await dbClear(store);
-      for (const item of backupObj.data[store]) {
-        await dbPut(store, item);
+  // Tudo numa transação só: se um item falhar, os dados que já estavam no aparelho continuam lá
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(stores, 'readwrite');
+    tx.oncomplete = () => resolve(true);
+    tx.onabort = () => reject(tx.error || new Error('Backup com dados inválidos. Nada foi alterado.'));
+    try {
+      for (const store of stores) {
+        const os = tx.objectStore(store);
+        os.clear();
+        for (const item of backupObj.data[store]) os.put(item);
       }
+    } catch {
+      tx.abort();
     }
-  }
-  return true;
+  });
 }

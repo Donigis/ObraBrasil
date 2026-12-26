@@ -47,8 +47,8 @@ export const TIPOS_TELHA = {
   colonial: {
     nome: 'Telha Cerâmica Colonial (capa e bica)',
     unPorM2: 26.0,
-    inclMinPct: 30,
-    inclRecPct: 35,
+    inclMinPct: 25,
+    inclRecPct: 30,
     cumeeiraPorM: 3.0,
     codigoOrc: 'telha_colonial_un'
   },
@@ -71,7 +71,7 @@ export const TIPOS_TELHA = {
   metalica: {
     nome: 'Telha Metálica / Termoacústica Sanduíche (m²)',
     unPorM2: 1.05,
-    inclMinPct: 5,
+    inclMinPct: 8,
     inclRecPct: 10,
     cumeeiraPorM: 1.0,
     codigoOrc: 'telha_metalica_m2'
@@ -86,7 +86,7 @@ export function calcularAlvenaria(params) {
   const qtdPortas = Math.max(0, Number(params.qtdPortas) || 0);
   const qtdJanelas = Math.max(0, Number(params.qtdJanelas) || 0);
   const outrosVaosM2 = Math.max(0, Number(params.outrosVaosM2) || 0);
-  const perdaPct = Math.max(0, Math.min(25, Number(params.perdaPct) ?? 10));
+  const perdaPct = Math.max(0, Math.min(25, Number(params.perdaPct ?? 10) || 0));
 
   const areaBrutaM2 = compM * altM;
   // Porta padrão 0,80 × 2,10 = 1,68 m² | Janela padrão 1,20 × 1,20 = 1,44 m²
@@ -139,14 +139,15 @@ export function calcularEscadaBlondel(params) {
   const modoPiso = params.modoPiso === 'manual' ? 'manual' : 'auto';
   const pisoManualCm = Math.max(24, Math.min(36, Number(params.pisoManualCm) || 28));
 
-  // Fórmula de Blondel: 2E + P = 63 a 64 cm (alvo ideal: 63,5 cm, espelho ideal ~17,5 cm)
-  const numEspelhos = Math.max(3, Math.round(desnivelCm / 17.5));
+  // NBR 9050: espelho de 16 a 18 cm, piso de 28 a 32 cm e 2E + P de 63 a 65 cm (alvo: 63,5 cm)
+  let numEspelhos = Math.max(3, Math.round(desnivelCm / 17.5));
+  if (desnivelCm / numEspelhos > 18.001) numEspelhos++;
   const numPisos = numEspelhos - 1;
   const espelhoCm = desnivelCm / numEspelhos;
 
   const pisoCm = modoPiso === 'manual'
     ? pisoManualCm
-    : Math.max(27, Math.min(32, +(63.5 - 2 * espelhoCm).toFixed(1)));
+    : Math.max(28, Math.min(32, +(63.5 - 2 * espelhoCm).toFixed(1)));
 
   const blondel = 2 * espelhoCm + pisoCm;
   const comprimentoTotalCm = numPisos * pisoCm;
@@ -168,28 +169,36 @@ export function calcularEscadaBlondel(params) {
   const barras63mm12m = barrasPorCorte(qtdBarrasDist, (larguraCm + 10) / 100);
 
   const alertas = [];
-  const blondelOk = blondel >= 62.0 && blondel <= 65.0;
-  const espelhoOk = espelhoCm >= 15.5 && espelhoCm <= 18.5;
+  const blondelOk = blondel >= 62.95 && blondel <= 65.05;
+  const espelhoOk = espelhoCm >= 15.95 && espelhoCm <= 18.05;
+  const pisoOk = pisoCm >= 28 && pisoCm <= 32;
 
   if (!blondelOk) {
     alertas.push({
       nivel: 'warn',
-      pedreiro: `Escada fora do conforto ideal (Blondel = ${blondel.toFixed(1)} cm; ideal entre 63 e 64 cm). Ajuste a largura do piso para deixar a subida macia.`,
-      tecnico: `Fórmula de Blondel 2E + P = ${blondel.toFixed(1)} cm fora da faixa recomendada (63,0 a 64,0 cm).`
+      pedreiro: `Escada fora do conforto ideal (Blondel = ${blondel.toFixed(1)} cm; o certo é entre 63 e 65 cm). Ajuste a largura do piso para deixar a subida macia.`,
+      tecnico: `Fórmula de Blondel 2E + P = ${blondel.toFixed(1)} cm fora da faixa da NBR 9050 (63 a 65 cm).`
+    });
+  }
+  if (!pisoOk) {
+    alertas.push({
+      nivel: 'warn',
+      pedreiro: `Pisada de ${pisoCm.toFixed(1)} cm. O pé precisa de 28 a 32 cm para apoiar inteiro.`,
+      tecnico: `Piso P = ${pisoCm.toFixed(1)} cm fora da faixa da NBR 9050 (28 a 32 cm).`
     });
   }
   if (!espelhoOk) {
     alertas.push({
       nivel: 'warn',
       pedreiro: `Degrau com altura de ${espelhoCm.toFixed(1)} cm (ideal entre 16 e 18 cm). Degraus muito altos cansam e causam tropeços.`,
-      tecnico: `Espelho E = ${espelhoCm.toFixed(2)} cm fora da faixa ergonômica NBR 9050 / NBR 9077 (16,0 a 18,0 cm).`
+      tecnico: `Espelho E = ${espelhoCm.toFixed(2)} cm fora da faixa da NBR 9050 (16,0 a 18,0 cm).`
     });
   }
   if (numEspelhos > 16) {
     alertas.push({
       nivel: 'warn',
-      pedreiro: `Escada com ${numEspelhos} degraus seguidos! O ideal é colocar um patamar de descanso no meio (a cada 12 a 16 degraus) por segurança.`,
-      tecnico: `Desnível > 2,80 m (${numEspelhos} espelhos): recomenda-se inserir patamar intermediário (comprimento ≥ largura da escada).`
+      pedreiro: `Escada com ${numEspelhos} degraus seguidos! ${desnivelCm > 320 ? 'Passou de 3,20 m de altura: o patamar de descanso é obrigatório em prédio de uso público.' : 'O ideal é colocar um patamar de descanso no meio, por segurança.'}`,
+      tecnico: `${numEspelhos} espelhos em lance único, H = ${(desnivelCm / 100).toFixed(2)} m. NBR 9050: patamar a cada 3,20 m de desnível e em toda mudança de direção (mínimo 1,20 m).`
     });
   }
   if (alertas.length === 0) {
@@ -231,10 +240,10 @@ export function calcularTelhado(params) {
   const telha = TIPOS_TELHA[telhaId];
   const larguraM = Math.max(1, Number(params.larguraM) || 8.0);
   const comprimentoM = Math.max(1, Number(params.comprimentoM) || 10.0);
-  const beiralM = Math.max(0, Number(params.beiralM) ?? 0.6);
+  const beiralM = Math.max(0, Number(params.beiralM ?? 0.6) || 0);
   const aguas = Number(params.aguas) === 1 ? 1 : 2;
   const inclinacaoPct = Math.max(3, Math.min(80, Number(params.inclinacaoPct) || telha.inclRecPct));
-  const perdaPct = Math.max(0, Math.min(20, Number(params.perdaPct) ?? 5));
+  const perdaPct = Math.max(0, Math.min(20, Number(params.perdaPct ?? 5) || 0));
 
   const largTotalComBeiral = larguraM + 2 * beiralM;
   const compTotalComBeiral = comprimentoM + 2 * beiralM;
@@ -322,9 +331,13 @@ export function calcularAcabamentos(params) {
   const rendimentoM2L = Math.max(4, Math.min(18, Number(params.rendimentoM2L) || 9)); // SINAPI 88489: 0,23 L/m² em 2 demãos
 
   const litrosTinta = +((areaPinturaM2 * demaos) / rendimentoM2L).toFixed(1);
-  const latas18L = Math.floor(litrosTinta / 18);
+  let latas18L = Math.floor(litrosTinta / 18);
   const restoLitros = Math.max(0, litrosTinta - latas18L * 18);
-  const galoes36L = restoLitros > 0 ? Math.ceil(restoLitros / 3.6) : 0;
+  let galoes36L = restoLitros > 0.05 ? Math.ceil(restoLitros / 3.6 - 0.02) : 0;
+  if (galoes36L >= 4) { // quatro galões já custam mais que uma lata
+    latas18L++;
+    galoes36L = 0;
+  }
   const litrosSelador = +(areaPinturaM2 / 6).toFixed(1); // SINAPI 88485: 0,167 L/m²
 
   return {

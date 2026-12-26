@@ -1,6 +1,7 @@
 import { TABELA_TRACOS, calcularTraco } from '../engines/tracos.js';
 import { fmtNum, labelFor } from '../core/translator.js';
 import { addBudgetEntry } from '../core/budgetBus.js';
+import { lerNumero } from '../core/campos.js';
 
 let tracoForm = {
   tracoId: 'conc_25',
@@ -182,10 +183,10 @@ export function mountViewTracos(container, appState, notify) {
   const rerender = () => mountViewTracos(container, appState, notify);
   container.querySelector('#t-id').addEventListener('change', e => { tracoForm.tracoId = e.target.value; rerender(); });
   container.querySelector('#t-modo').addEventListener('change', e => { tracoForm.modoVolume = e.target.value; rerender(); });
-  container.querySelector('#t-vol')?.addEventListener('change', e => { tracoForm.volumeM3 = Number(e.target.value); rerender(); });
-  container.querySelector('#t-area')?.addEventListener('change', e => { tracoForm.areaM2 = Number(e.target.value); rerender(); });
-  container.querySelector('#t-esp')?.addEventListener('change', e => { tracoForm.espCm = Number(e.target.value); rerender(); });
-  container.querySelector('#t-perda').addEventListener('change', e => { tracoForm.perdaPct = Number(e.target.value); rerender(); });
+  container.querySelector('#t-vol')?.addEventListener('change', e => { tracoForm.volumeM3 = lerNumero(e.target, tracoForm.volumeM3); rerender(); });
+  container.querySelector('#t-area')?.addEventListener('change', e => { tracoForm.areaM2 = lerNumero(e.target, tracoForm.areaM2); rerender(); });
+  container.querySelector('#t-esp')?.addEventListener('change', e => { tracoForm.espCm = lerNumero(e.target, tracoForm.espCm); rerender(); });
+  container.querySelector('#t-perda').addEventListener('change', e => { tracoForm.perdaPct = lerNumero(e.target, tracoForm.perdaPct); rerender(); });
   container.querySelector('#t-umida').addEventListener('change', e => { tracoForm.areiaUmida = e.target.checked; rerender(); });
 
   container.querySelector('#btn-traco-save').addEventListener('click', async () => {

@@ -28,6 +28,21 @@ export const NBR6118 = {
   }
 };
 
+/** Concreto mínimo para peça com ferro, pelo ambiente (NBR 6118, Tabela 7.1). */
+export const FCK_MINIMO_CAA = { 1: 20, 2: 25, 3: 30, 4: 40 };
+
+/** Aviso de concreto fraco para o ambiente. Sem informar a classe, vale a urbana (CAA II). */
+export function alertaFckMinimo(fck, caa = 2) {
+  const minimo = FCK_MINIMO_CAA[caa] || 25;
+  if (fck >= minimo) return null;
+  const lugar = { 2: 'na cidade', 3: 'perto do mar ou de indústria', 4: 'com respingo de maré ou produto químico' }[caa] || 'nesse local';
+  return {
+    nivel: 'warn',
+    pedreiro: `Concreto de ${fck} MPa é fraco para peça com ferro ${lugar}: com os anos o ferro enferruja e estoura o concreto. O mínimo da norma aí é ${minimo} MPa.`,
+    tecnico: `fck = ${fck} MPa abaixo do mínimo de durabilidade C${minimo} para CAA ${['', 'I', 'II', 'III', 'IV'][caa]} (NBR 6118, Tabela 7.1). C20 só em CAA I.`
+  };
+}
+
 export const BITOLAS_ACO = [
   { mm: 5.0, pol: '3/16"', areaCm2: 0.196, pesoKgM: 0.154, tipo: 'CA-60' },
   { mm: 6.3, pol: '1/4"',  areaCm2: 0.312, pesoKgM: 0.245, tipo: 'CA-50' },
@@ -53,7 +68,7 @@ export const CARGAS_PRESET_OBRA = [
     id: 'parede_3m',
     label: 'Viga que segura parede de alvenaria (3m de altura)',
     qKnM: 11.0,
-    detalhe: 'Alvenaria tijolo furado 15cm rebocado, pé-direito 3m (~11,0 kN/m)'
+    detalhe: 'Parede de tijolo furado rebocada (~6 kN/m) + folga para o telhado apoiado nela (~5 kN/m)'
   },
   {
     id: 'laje_sem_parede',
@@ -77,7 +92,7 @@ export const CARGAS_PRESET_OBRA = [
 
 export const TRACO_RESUMO_FCK = {
   20: {
-    tituloPedreiro: 'Concreto Padrão de Obra (20 MPa)',
+    tituloPedreiro: 'Concreto Simples (20 MPa — zona rural ou ambiente seco)',
     latas18L: '1 saco cimento (50kg) : 5 latas areia : 6,5 latas brita 1 : 1,6 lata água (29L)',
     consumoSacosM3: 6.2
   },

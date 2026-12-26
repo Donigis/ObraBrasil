@@ -1,15 +1,16 @@
 import {
   NBR6118,
+  alertaFckMinimo,
   BITOLAS_LONGITUDINAIS,
   BITOLAS_ESTRIBO
 } from '../core/constants.js';
 import { barrasPorCorte } from '../core/barras.js';
-import { alturaUtilReal, areaAco, calcularFlecha } from './resistencia.js';
+import { COEF_CORTANTE, COEF_MOMENTO, alturaUtilReal, areaAco, calcularFlecha } from './resistencia.js';
 import { comprasConcreto } from './tracos.js';
 
 /**
  * Motor Estrutural FlexViga — Dimensionamento de Vigas de Concreto Armado (NBR 6118:2023).
- * Suporta Viga Retangular e Viga T; apoios Biapoiada, Bi-engastada e Em Balanço.
+ * Suporta Viga Retangular e Viga T; apoios Biapoiada, Contínua, Bi-engastada e Em Balanço.
  */
 
 function escolherBarras(asNecessarioCm2, bwCm, cobrimentoCm, phiEstriboMm, dMaxBritaCm, minBarras = 2) {
@@ -205,13 +206,16 @@ export function calcularFlexViga(params) {
   const tipoSecao = params.tipoSecao === 'T' ? 'T' : 'retangular';
   const bw = Math.max(12, Number(params.bw) || 15);
   const h = Math.max(20, Number(params.h) || 40);
-  const bf = tipoSecao === 'T' ? Math.max(bw, Number(params.bf) || bw + 30) : bw;
   const hf = tipoSecao === 'T' ? Math.min(h - 5, Math.max(7, Number(params.hf) || 10)) : 0;
   const L = Math.max(0.5, Number(params.L) || 4.0);
-  const apoio = params.apoio || 'biapoiada';
+  const apoio = COEF_MOMENTO[params.apoio] ? params.apoio : 'biapoiada';
+  // Mesa colaborante: no máximo 0,10a para cada lado da nervura (NBR 6118, 14.6.2.2)
+  const distMomentosNulos = { biapoiada: 1, continua: 0.75, engastada: 0.6, balanco: 2 }[apoio] * L * 100;
+  const bfPedida = tipoSecao === 'T' ? Math.max(bw, Number(params.bf) || bw + 30) : bw;
+  const bf = Math.min(bfPedida, Math.floor(bw + 0.2 * distMomentosNulos));
   const fck = Number(params.fck) || 25;
   const caa = Number(params.caa) || 2;
-  const acoLong = params.acoLong === 'CA-60' ? 'CA-60' : 'CA-50';
+  const acoLong = 'CA-50'; // barra de 8 mm para cima só se vende em CA-50
   const phiEstriboMm = Number(params.phiEstribo) === 6.3 ? 6.3 : 5.0;
   const dMaxBritaCm = Number(params.brita) === 2 ? 2.5 : 1.9;
   const somarPesoProprio = params.somarPesoProprio !== false;
@@ -227,23 +231,10 @@ export function calcularFlexViga(params) {
   const qTotal = somarPesoProprio ? qExterna + pesoProprioKnM : qExterna;
 
   // Esforços característicos (kN·m e kN)
-  let MkPos = 0;
-  let MkNeg = 0;
-  let Vk = 0;
-
-  if (apoio === 'biapoiada') {
-    MkPos = (qTotal * L * L) / 8;
-    MkNeg = 0;
-    Vk = (qTotal * L) / 2;
-  } else if (apoio === 'engastada') {
-    MkPos = (qTotal * L * L) / 24;
-    MkNeg = (qTotal * L * L) / 12;
-    Vk = (qTotal * L) / 2;
-  } else if (apoio === 'balanco') {
-    MkPos = 0;
-    MkNeg = (qTotal * L * L) / 2;
-    Vk = qTotal * L;
-  }
+  const momento = face => (COEF_MOMENTO[apoio].find(s => s.face === face)?.c || 0) * qTotal * L * L;
+  const MkPos = momento('inf');
+  const MkNeg = momento('sup');
+  const Vk = COEF_CORTANTE[apoio] * qTotal * L;
 
   const MdPos = MkPos * NBR6118.GAMMA_F;
   const MdNeg = MkNeg * NBR6118.GAMMA_F;
@@ -251,8 +242,7 @@ export function calcularFlexViga(params) {
 
   // Resistências de cálculo (kN/cm²)
   const fcd = (fck / NBR6118.GAMMA_C) / 10;
-  const fykMpa = acoLong === 'CA-60' ? 600 : 500;
-  const fyd = (fykMpa / NBR6118.GAMMA_S) / 10;
+  const fyd = (500 / NBR6118.GAMMA_S) / 10;
 
   // Altura útil: parte de uma estimativa (barra de 20 mm em 1 camada) e desce até bater
   // com as barras e camadas realmente escolhidas. Sem isso, 2 camadas saíam com ferro a menos.
@@ -406,7 +396,7 @@ export function calcularFlexViga(params) {
 
   // 7) Alertas de conformidade NBR 6118
   const alertas = [];
-  const hRecomendadoMin = apoio === 'balanco' ? L * 20 : apoio === 'engastada' ? L * 7.5 : L * 9;
+  const hRecomendadoMin = apoio === 'balanco' ? L * 20 : apoio === 'engastada' ? L * 7.5 : apoio === 'continua' ? L * 8 : L * 9;
 
   if (h < hRecomendadoMin) {
     alertas.push({
@@ -415,6 +405,17 @@ export function calcularFlexViga(params) {
       tecnico: `Relação L/h desfavorável (h = ${h} cm < pré-dimensionamento usual ~${hRecomendadoMin.toFixed(0)} cm). Verifique deformação excessiva.`
     });
   }
+
+  if (bf < bfPedida) {
+    alertas.push({
+      nivel: 'warn',
+      pedreiro: `Só ${bf} cm da laje ajudam essa viga (você colocou ${bfPedida} cm). A conta usou ${bf} cm.`,
+      tecnico: `Mesa colaborante limitada a bf = ${bf} cm (bw + 2·0,10a, a = ${distMomentosNulos.toFixed(0)} cm — NBR 6118, 14.6.2.2).`
+    });
+  }
+
+  const avisoFck = alertaFckMinimo(fck, caa);
+  if (avisoFck) alertas.push(avisoFck);
 
   if (!bielaOk) {
     alertas.push({
@@ -481,7 +482,7 @@ export function calcularFlexViga(params) {
   const concreto = comprasConcreto(volumeConcretoM3, fck);
 
   return {
-    entrada: { tipoSecao, bw, h, bf, hf, L, apoio, fck, caa, cobrimento, acoLong, phiEstriboMm, dMaxBritaCm, qExterna, somarPesoProprio },
+    entrada: { tipoSecao, bw, h, bf, hf, L, apoio, fck, caa, cobrimento, acoLong, phiEstriboMm, dMaxBritaCm, brita: dMaxBritaCm === 2.5 ? 2 : 1, qExterna, somarPesoProprio },
     esforcos: {
       pesoProprioKnM,
       qTotal,
