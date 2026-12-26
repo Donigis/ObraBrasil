@@ -27,6 +27,7 @@ const TOPO = 122;
 
 const FORMA = {
   biapoiada: x => 3.2 * (x - 2 * x ** 3 + x ** 4),
+  continua: x => 3.846 * (x - 3 * x ** 3 + 2 * x ** 4), // pilar do meio à direita
   engastada: x => 16 * x * x * (1 - x) ** 2,
   balanco: x => (x ** 4 - 4 * x ** 3 + 6 * x * x) / 3
 };
@@ -35,6 +36,10 @@ const FORMA = {
 const MOMENTO = {
   biapoiada: x => ({ inf: 4 * x * (1 - x), sup: 0 }),
   balanco: x => ({ inf: 0, sup: (1 - x) ** 2 }),
+  continua: x => {
+    const m = (3 * x) / 8 - (x * x) / 2;
+    return m > 0 ? { inf: m / (9 / 128), sup: 0 } : { inf: 0, sup: -m * 8 };
+  },
   engastada: x => {
     const m = (6 * x * (1 - x) - 1) / 12;
     return m > 0 ? { inf: m * 24, sup: 0 } : { inf: 0, sup: -m * 12 };
@@ -125,7 +130,7 @@ export function criarAnimViga(palco, { mini = false } = {}) {
       cor: (xi, eta) => {
         const borda = Math.abs(2 * eta - 1); // flexão castiga as bordas; cortante, o miolo
         const m = momento(xi);
-        const v = balanco ? 1 - xi : Math.abs(1 - 2 * xi);
+        const v = balanco ? 1 - xi : apoio === 'continua' ? Math.abs(0.6 - 1.6 * xi) : Math.abs(1 - 2 * xi);
         const flexao = Math.max(m.inf * atual.inf, m.sup * atual.sup) * (0.45 + 0.55 * borda);
         const corte = v * atual.cort * (1 - 0.4 * borda * borda);
         const barriga = forma(xi) * (atual.fle <= 1 ? atual.fle * 0.8 : 1 + 0.25 * (atual.fle - 1));
